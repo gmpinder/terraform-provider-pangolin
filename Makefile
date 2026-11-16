@@ -2,6 +2,7 @@
 
 # Start the test environment for manual setup
 test-env-up:
+	docker compose -f tests/env/docker-compose.yml pull
 	docker compose -f tests/env/docker-compose.yml up -d
 
 # Stop the test environment

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Deny all shell commands except running make.
+  "permissions": [
+    {
+      "action": "shell",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "make *",
+      "effect": "allow"
+    },
+    {
+      "action": "websearch",
+      "resource": "*",
+      "effect": "allow"
+    },
+  ],
+  "references": {
+    // Pangolin pinned to its latest stable release (1.26.0, tagged 2026-11-04).
+    "pangolin": {
+      "repository": "fosrl/pangolin",
+      "branch": "1.26.0",
+      "description": "Upstream Pangolin source pinned at the latest stable release (1.26.0). Use for Integration API and behavior details of the pinned version.",
+    },
+    // The current official Go template for framework-based providers; OpenTofu providers
+    // use the same terraform-plugin-framework as Terraform.
+    "provider-template": {
+      "repository": "hashicorp/terraform-provider-scaffolding-framework",
+      "description": "Official scaffolding template for Terraform/OpenTofu providers built with terraform-plugin-framework. Use when creating or scaffolding a provider.",
+    },
+    // OpenTofu-specific provider publishing metadata and policies.
+    "opentofu-registry": {
+      "repository": "opentofu/registry",
+      "description": "OpenTofu registry repo: provider publishing metadata, inclusion POLICY.md, and CONTRIBUTING.md. Use when publishing an OpenTofu provider.",
+    },
+  },
+  // Provider-creation documentation: the 13-part tutorial series for writing
+  // terraform-plugin-framework providers, which OpenTofu providers follow as well.
+  "instructions": [
+    "https://developer.hashicorp.com/terraform/tutorials/providers-plugin-framework",
+  ],
+}

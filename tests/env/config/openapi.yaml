@@ -41,7 +41,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -51,6 +54,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -77,7 +81,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -87,6 +94,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -105,6 +113,17 @@ paths:
           required: true
           name: siteId
           in: path
+        - schema:
+            type: boolean
+            description: >-
+              When true, also deletes all public and private resources
+              associated with this site
+          required: false
+          description: >-
+            When true, also deletes all public and private resources associated
+            with this site
+          name: deleteResources
+          in: query
       responses:
         '200':
           description: Successful response
@@ -114,7 +133,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -124,6 +146,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -163,6 +186,10 @@ paths:
                   enum:
                     - pending
                     - approved
+                autoUpdateEnabled:
+                  type: boolean
+                autoUpdateOverrideOrg:
+                  type: boolean
               additionalProperties: false
       responses:
         '200':
@@ -173,7 +200,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -183,6 +213,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -250,7 +281,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -260,6 +294,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -321,7 +356,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -331,1201 +369,7 @@ paths:
                   status:
                     type: number
                 required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /org/{orgId}/site-resource:
-    put:
-      description: Create a new site resource.
-      tags:
-        - Private Resource
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: orgId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 255
-                niceId:
-                  type: string
-                mode:
-                  type: string
-                  enum:
-                    - host
-                    - cidr
-                    - http
-                ssl:
-                  type: boolean
-                scheme:
-                  type: string
-                  enum:
-                    - http
-                    - https
-                siteIds:
-                  type: array
-                  items:
-                    type: integer
-                siteId:
-                  type: integer
-                  minimum: 0
-                  exclusiveMinimum: true
-                destinationPort:
-                  type: integer
-                  minimum: 0
-                  exclusiveMinimum: true
-                destination:
-                  type: string
-                  minLength: 1
-                enabled:
-                  type: boolean
-                  default: true
-                alias:
-                  type: string
-                  pattern: >-
-                    ^(?:[a-zA-Z0-9*?](?:[a-zA-Z0-9*?-]{0,61}[a-zA-Z0-9*?])?\.)+[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$
-                  description: >-
-                    Fully qualified domain name with optional wildcards, e.g.,
-                    example.internal, *.example.internal, or
-                    host-0?.example.internal
-                  example: service.example.internal
-                userIds:
-                  type: array
-                  items:
-                    type: string
-                roleIds:
-                  type: array
-                  items:
-                    type: integer
-                clientIds:
-                  type: array
-                  items:
-                    type: integer
-                tcpPortRangeString:
-                  type: string
-                  description: >-
-                    Port range string. Use "*" for all ports, a comma-separated
-                    list of ports, or ranges (e.g., "80,443,8000-9000"). Ports
-                    must be between 1 and 65535.
-                  example: 80,443,8000-9000
-                udpPortRangeString:
-                  type: string
-                  description: >-
-                    Port range string. Use "*" for all ports, a comma-separated
-                    list of ports, or ranges (e.g., "80,443,8000-9000"). Ports
-                    must be between 1 and 65535.
-                  example: 80,443,8000-9000
-                disableIcmp:
-                  type: boolean
-                authDaemonPort:
-                  type: integer
-                  minimum: 0
-                  exclusiveMinimum: true
-                authDaemonMode:
-                  type: string
-                  enum:
-                    - site
-                    - remote
-                domainId:
-                  type: string
-                subdomain:
-                  type: string
-              required:
-                - name
-                - mode
-                - destination
-                - userIds
-                - roleIds
-                - clientIds
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}:
-    delete:
-      description: Delete a site resource.
-      tags:
-        - Private Resource
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: integer
-            minimum: 0
-            exclusiveMinimum: true
-          required: true
-          name: siteResourceId
-          in: path
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-    get:
-      description: Get a specific site resource by siteResourceId.
-      tags:
-        - Private Resource
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: number
-          required: true
-          name: siteResourceId
-          in: path
-        - schema:
-            type: number
-          required: true
-          name: siteId
-          in: path
-        - schema:
-            type: string
-          required: true
-          name: orgId
-          in: path
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-    post:
-      description: Update a site resource.
-      tags:
-        - Private Resource
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: integer
-            minimum: 0
-            exclusiveMinimum: true
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 255
-                siteIds:
-                  type: array
-                  items:
-                    type: integer
-                siteId:
-                  type: integer
-                  minimum: 0
-                  exclusiveMinimum: true
-                niceId:
-                  type: string
-                  minLength: 1
-                  maxLength: 255
-                  pattern: ^[a-zA-Z0-9-]+$
-                mode:
-                  type: string
-                  enum:
-                    - host
-                    - cidr
-                    - http
-                ssl:
-                  type: boolean
-                scheme:
-                  type: string
-                  nullable: true
-                  enum:
-                    - http
-                    - https
-                    - null
-                destinationPort:
-                  type: integer
-                  nullable: true
-                  minimum: 0
-                  exclusiveMinimum: true
-                destination:
-                  type: string
-                  minLength: 1
-                enabled:
-                  type: boolean
-                alias:
-                  type: string
-                  nullable: true
-                  pattern: >-
-                    ^(?:[a-zA-Z0-9*?](?:[a-zA-Z0-9*?-]{0,61}[a-zA-Z0-9*?])?\.)+[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$
-                  description: >-
-                    Fully qualified domain name with optional wildcards, e.g.,
-                    example.internal, *.example.internal, or
-                    host-0?.example.internal
-                  example: service.example.internal
-                userIds:
-                  type: array
-                  items:
-                    type: string
-                roleIds:
-                  type: array
-                  items:
-                    type: integer
-                clientIds:
-                  type: array
-                  items:
-                    type: integer
-                tcpPortRangeString:
-                  type: string
-                  description: >-
-                    Port range string. Use "*" for all ports, a comma-separated
-                    list of ports, or ranges (e.g., "80,443,8000-9000"). Ports
-                    must be between 1 and 65535.
-                  example: 80,443,8000-9000
-                udpPortRangeString:
-                  type: string
-                  description: >-
-                    Port range string. Use "*" for all ports, a comma-separated
-                    list of ports, or ranges (e.g., "80,443,8000-9000"). Ports
-                    must be between 1 and 65535.
-                  example: 80,443,8000-9000
-                disableIcmp:
-                  type: boolean
-                authDaemonPort:
-                  type: integer
-                  nullable: true
-                  minimum: 0
-                  exclusiveMinimum: true
-                authDaemonMode:
-                  type: string
-                  enum:
-                    - site
-                    - remote
-                domainId:
-                  type: string
-                subdomain:
-                  type: string
-              required:
-                - userIds
-                - roleIds
-                - clientIds
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /org/{orgId}/site/{siteId}/resource/nice/{niceId}:
-    get:
-      description: Get a specific site resource by niceId.
-      tags:
-        - Private Resource
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: niceId
-          in: path
-        - schema:
-            type: string
-          required: true
-          name: orgId
-          in: path
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /org/{orgId}/site/{siteId}/resources:
-    get:
-      description: List site resources for a site.
-      tags:
-        - Private Resource
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: integer
-            minimum: 0
-            exclusiveMinimum: true
-          required: true
-          name: siteId
-          in: path
-        - schema:
-            type: string
-          required: true
-          name: orgId
-          in: path
-        - schema:
-            type: string
-            default: '100'
-          required: false
-          name: limit
-          in: query
-        - schema:
-            type: string
-            default: '0'
-          required: false
-          name: offset
-          in: query
-        - schema:
-            type: string
-            enum:
-              - name
-            description: Field to sort by
-          required: false
-          description: Field to sort by
-          name: sort_by
-          in: query
-        - schema:
-            type: string
-            enum:
-              - asc
-              - desc
-            default: asc
-            description: Sort order
-          required: false
-          description: Sort order
-          name: order
-          in: query
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /org/{orgId}/site-resources:
-    get:
-      description: List all site resources for an organization.
-      tags:
-        - Private Resource
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: orgId
-          in: path
-        - schema:
-            type: integer
-            default: 20
-            description: Number of items per page
-          required: false
-          description: Number of items per page
-          name: pageSize
-          in: query
-        - schema:
-            type: integer
-            default: 1
-            description: Page number to retrieve
-          required: false
-          description: Page number to retrieve
-          name: page
-          in: query
-        - schema:
-            type: string
-          required: false
-          name: query
-          in: query
-        - schema:
-            type: string
-            enum:
-              - host
-              - cidr
-              - http
-            description: Filter site resources by mode
-          required: false
-          description: Filter site resources by mode
-          name: mode
-          in: query
-        - schema:
-            type: string
-            enum:
-              - name
-            description: Field to sort by
-          required: false
-          description: Field to sort by
-          name: sort_by
-          in: query
-        - schema:
-            type: string
-            enum:
-              - asc
-              - desc
-            default: asc
-            description: Sort order
-          required: false
-          description: Sort order
-          name: order
-          in: query
-        - schema:
-            type: integer
-            description: >-
-              When set, only site resources associated with this site (via
-              network) are returned
-          required: false
-          description: >-
-            When set, only site resources associated with this site (via
-            network) are returned
-          name: siteId
-          in: query
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/roles:
-    get:
-      description: List all roles for a site resource.
-      tags:
-        - Private Resource
-        - Role
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-    post:
-      description: Set roles for a site resource. This will replace all existing roles.
-      tags:
-        - Private Resource
-        - Role
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                roleIds:
-                  type: array
-                  items:
-                    type: integer
-                    minimum: 0
-                    exclusiveMinimum: true
-              required:
-                - roleIds
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/users:
-    get:
-      description: List all users for a site resource.
-      tags:
-        - Private Resource
-        - User
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-    post:
-      description: Set users for a site resource. This will replace all existing users.
-      tags:
-        - Private Resource
-        - User
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                userIds:
-                  type: array
-                  items:
-                    type: string
-              required:
-                - userIds
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/clients:
-    get:
-      description: List all clients for a site resource.
-      tags:
-        - Private Resource
-        - Client
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-    post:
-      description: >-
-        Set clients for a site resource. This will replace all existing clients.
-        Clients with a userId cannot be added.
-      tags:
-        - Private Resource
-        - Client
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                clientIds:
-                  type: array
-                  items:
-                    type: integer
-                    minimum: 0
-                    exclusiveMinimum: true
-              required:
-                - clientIds
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/roles/add:
-    post:
-      description: Add a single role to a site resource.
-      tags:
-        - Private Resource
-        - Role
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                roleId:
-                  type: integer
-                  minimum: 0
-                  exclusiveMinimum: true
-              required:
-                - roleId
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/roles/remove:
-    post:
-      description: Remove a single role from a site resource.
-      tags:
-        - Private Resource
-        - Role
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                roleId:
-                  type: integer
-                  minimum: 0
-                  exclusiveMinimum: true
-              required:
-                - roleId
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/users/add:
-    post:
-      description: Add a single user to a site resource.
-      tags:
-        - Private Resource
-        - User
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                userId:
-                  type: string
-              required:
-                - userId
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/users/remove:
-    post:
-      description: Remove a single user from a site resource.
-      tags:
-        - Private Resource
-        - User
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                userId:
-                  type: string
-              required:
-                - userId
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/clients/add:
-    post:
-      description: >-
-        Add a single client to a site resource. Clients with a userId cannot be
-        added.
-      tags:
-        - Private Resource
-        - Client
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                clientId:
-                  type: integer
-                  minimum: 0
-                  exclusiveMinimum: true
-              required:
-                - clientId
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /client/{clientId}/site-resources:
-    post:
-      description: Add a machine client to multiple site resources at once.
-      tags:
-        - Client
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: integer
-            minimum: 0
-            exclusiveMinimum: true
-          required: true
-          name: clientId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                siteResourceIds:
-                  type: array
-                  items:
-                    type: integer
-                    minimum: 0
-                    exclusiveMinimum: true
-                  minItems: 1
-              required:
-                - siteResourceIds
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
-                  - success
-                  - error
-                  - message
-                  - status
-  /site-resource/{siteResourceId}/clients/remove:
-    post:
-      description: >-
-        Remove a single client from a site resource. Clients with a userId
-        cannot be removed.
-      tags:
-        - Private Resource
-        - Client
-      security:
-        - Bearer Auth: []
-      parameters:
-        - schema:
-            type: string
-          required: true
-          name: siteResourceId
-          in: path
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                clientId:
-                  type: integer
-                  minimum: 0
-                  exclusiveMinimum: true
-              required:
-                - clientId
-              additionalProperties: false
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    nullable: true
-                  success:
-                    type: boolean
-                  error:
-                    type: boolean
-                  message:
-                    type: string
-                  status:
-                    type: number
-                required:
+                  - data
                   - success
                   - error
                   - message
@@ -1554,7 +398,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -1564,6 +411,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -1591,7 +439,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -1601,6 +452,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -1631,6 +483,17 @@ paths:
                   exclusiveMinimum: true
                 ip:
                   type: string
+                mode:
+                  type: string
+                  nullable: true
+                  enum:
+                    - http
+                    - tcp
+                    - udp
+                    - ssh
+                    - rdp
+                    - vnc
+                    - null
                 method:
                   type: string
                   nullable: true
@@ -1755,7 +618,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -1765,6 +631,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -1797,6 +664,15 @@ paths:
                   exclusiveMinimum: true
                 ip:
                   type: string
+                mode:
+                  type: string
+                  enum:
+                    - http
+                    - tcp
+                    - udp
+                    - ssh
+                    - rdp
+                    - vnc
                 method:
                   type: string
                   nullable: true
@@ -1921,7 +797,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -1931,6 +810,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -1972,7 +852,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -1982,6 +865,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2060,6 +944,13 @@ paths:
           description: Filter by site status
           name: status
           in: query
+        - schema:
+            type: array
+            description: Filter by site labels
+          required: false
+          description: Filter by site labels
+          name: labels
+          in: query
       responses:
         '200':
           description: Successful response
@@ -2069,7 +960,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2079,6 +973,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2140,6 +1035,48 @@ paths:
                       - subnet
                       - newtId
                       - newtSecret
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site/{siteId}/restart:
+    post:
+      description: Restart a site.
+      tags:
+        - Site
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 0
+            exclusiveMinimum: true
+          required: true
+          name: siteId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2221,7 +1158,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2231,6 +1171,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2277,6 +1218,8 @@ paths:
                 settingsLogRetentionDaysConnection:
                   type: number
                   minimum: -1
+                settingsEnableGlobalNewtAutoUpdate:
+                  type: boolean
               additionalProperties: false
       responses:
         '200':
@@ -2287,7 +1230,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2297,13 +1243,18 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
                   - status
   /resource/{resourceId}/roles:
     post:
-      description: Set roles for a resource. This will replace all existing roles.
+      description: >-
+        Set roles for a resource. This will replace all existing roles. When the
+        resource has an inline policy defined (no shared resource policy
+        assigned), roles are set on the inline policy instead of directly on the
+        resource.
       tags:
         - Public Resource
         - Role
@@ -2341,7 +1292,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2351,6 +1305,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2379,7 +1334,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2389,6 +1347,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2430,7 +1389,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2440,6 +1402,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2467,7 +1430,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2477,6 +1443,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2537,7 +1504,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2547,6 +1517,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2614,7 +1585,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2624,6 +1598,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2670,7 +1645,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2680,6 +1658,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2781,7 +1760,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2791,6 +1773,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2818,7 +1801,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2828,6 +1814,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2861,7 +1848,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2871,6 +1861,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2897,7 +1888,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2907,6 +1901,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -2934,7 +1929,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -2944,12 +1942,17 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
                   - status
     post:
-      description: Update a resource.
+      description: >-
+        Update a resource. Policy fields (sso, mfa, pincode, password,
+        whitelist) update the inline policy when no shared resource policy is
+        assigned; when a shared policy is assigned those fields override the
+        shared policy for this resource only.
       tags:
         - Public Resource
       security:
@@ -2985,12 +1988,27 @@ paths:
                       type: boolean
                     sso:
                       type: boolean
+                      description: >-
+                        When no shared resource policy is assigned
+                        (resourcePolicyId is null), updates the resource's
+                        inline policy. When a shared policy is assigned, this
+                        value overrides the shared policy for this resource.
                     blockAccess:
                       type: boolean
                     emailWhitelistEnabled:
                       type: boolean
+                      description: >-
+                        When no shared resource policy is assigned
+                        (resourcePolicyId is null), updates the resource's
+                        inline policy. When a shared policy is assigned, this
+                        value overrides the shared policy for this resource.
                     applyRules:
                       type: boolean
+                      description: >-
+                        When no shared resource policy is assigned
+                        (resourcePolicyId is null), updates the resource's
+                        inline policy. When a shared policy is assigned, this
+                        value overrides the shared policy for this resource.
                     domainId:
                       type: string
                     enabled:
@@ -3008,6 +2026,11 @@ paths:
                       nullable: true
                       minimum: 0
                       exclusiveMinimum: true
+                      description: >-
+                        When no shared resource policy is assigned
+                        (resourcePolicyId is null), updates the resource's
+                        inline policy. When a shared policy is assigned, this
+                        value overrides the shared policy for this resource.
                     headers:
                       type: array
                       nullable: true
@@ -3044,6 +2067,29 @@ paths:
                     postAuthPath:
                       type: string
                       nullable: true
+                    pamMode:
+                      type: string
+                      enum:
+                        - passthrough
+                        - push
+                    authDaemonMode:
+                      type: string
+                      enum:
+                        - site
+                        - remote
+                        - native
+                    authDaemonPort:
+                      type: integer
+                      nullable: true
+                      minimum: 1
+                      maximum: 65535
+                    resourcePolicyId:
+                      type: number
+                      nullable: true
+                      description: >-
+                        ID of the resource policy to apply to this resource. Set
+                        to null to remove the resource policy and fall back to
+                        the inline policy settings.
                   additionalProperties: false
                 - type: object
                   properties:
@@ -3068,6 +2114,9 @@ paths:
                     proxyProtocolVersion:
                       type: integer
                       minimum: 1
+                    resourcePolicyId:
+                      type: number
+                      nullable: true
                   additionalProperties: false
       responses:
         '200':
@@ -3078,7 +2127,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3088,6 +2140,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3121,11 +2174,19 @@ paths:
                       nullable: true
                     http:
                       type: boolean
+                      deprecated: true
+                      description: >-
+                        Deprecated. Use `mode` instead. Legacy compatibility
+                        only.
                     protocol:
                       type: string
                       enum:
                         - tcp
                         - udp
+                      deprecated: true
+                      description: >-
+                        Deprecated. Use `mode` instead. Legacy compatibility
+                        only.
                     domainId:
                       type: string
                     stickySession:
@@ -3133,10 +2194,32 @@ paths:
                     postAuthPath:
                       type: string
                       nullable: true
+                    mode:
+                      type: string
+                      enum:
+                        - http
+                        - ssh
+                        - rdp
+                        - vnc
+                        - tcp
+                        - udp
+                    pamMode:
+                      type: string
+                      enum:
+                        - passthrough
+                        - push
+                    authDaemonPort:
+                      type: integer
+                      minimum: 0
+                      exclusiveMinimum: true
+                    authDaemonMode:
+                      type: string
+                      enum:
+                        - site
+                        - remote
+                        - native
                   required:
                     - name
-                    - http
-                    - protocol
                     - domainId
                   additionalProperties: false
                 - type: object
@@ -3147,7 +2230,20 @@ paths:
                       maxLength: 255
                     http:
                       type: boolean
+                      deprecated: true
+                      description: >-
+                        Deprecated. Use `mode` instead. Legacy compatibility
+                        only.
                     protocol:
+                      type: string
+                      enum:
+                        - tcp
+                        - udp
+                      deprecated: true
+                      description: >-
+                        Deprecated. Use `mode` instead. Legacy compatibility
+                        only.
+                    mode:
                       type: string
                       enum:
                         - tcp
@@ -3158,8 +2254,6 @@ paths:
                       maximum: 65535
                   required:
                     - name
-                    - http
-                    - protocol
                     - proxyPort
                   additionalProperties: false
       responses:
@@ -3171,7 +2265,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3181,6 +2278,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3292,6 +2390,25 @@ paths:
           name: healthStatus
           in: query
         - schema:
+            type: string
+            enum:
+              - http
+              - https
+              - tcp
+              - udp
+              - ssh
+              - rdp
+              - vnc
+            description: >-
+              Filter resources by protocol. `http` and `https` match HTTP
+              resources without and with SSL respectively.
+          required: false
+          description: >-
+            Filter resources by protocol. `http` and `https` match HTTP
+            resources without and with SSL respectively.
+          name: protocol
+          in: query
+        - schema:
             type: integer
             description: >-
               When set, only resources that have at least one target on this
@@ -3302,6 +2419,13 @@ paths:
             are returned
           name: siteId
           in: query
+        - schema:
+            type: array
+            description: Filter by resource labels
+          required: false
+          description: Filter by resource labels
+          name: labels
+          in: query
       responses:
         '200':
           description: Successful response
@@ -3311,7 +2435,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3321,13 +2448,18 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
                   - status
   /resource/{resourceId}/users:
     post:
-      description: Set users for a resource. This will replace all existing users.
+      description: >-
+        Set users for a resource. This will replace all existing users. When the
+        resource has an inline policy defined (no shared resource policy
+        assigned), users are set on the inline policy instead of directly on the
+        resource.
       tags:
         - Public Resource
         - User
@@ -3363,7 +2495,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3373,6 +2508,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3401,7 +2537,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3411,6 +2550,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3455,7 +2595,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3465,6 +2608,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3509,7 +2653,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3519,6 +2666,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3567,7 +2715,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3577,6 +2728,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3604,7 +2756,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3614,6 +2769,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3677,7 +2833,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3687,6 +2846,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3723,7 +2883,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3733,6 +2896,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3778,6 +2942,7 @@ paths:
                     - IP
                     - PATH
                     - COUNTRY
+                    - COUNTRY_IS_NOT
                     - ASN
                     - REGION
                 value:
@@ -3799,7 +2964,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3809,6 +2977,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3850,7 +3019,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3860,6 +3032,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3914,7 +3087,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3924,6 +3100,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -3967,7 +3144,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -3977,6 +3157,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4020,7 +3201,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4030,13 +3214,17 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
                   - status
   /resource/{resourceId}/roles/add:
     post:
-      description: Add a single role to a resource.
+      description: >-
+        Add a single role to a resource. When the resource has an inline policy
+        defined (no shared resource policy assigned), the role is added to the
+        inline policy instead of directly to the resource.
       tags:
         - Public Resource
         - Role
@@ -4070,7 +3258,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4080,6 +3271,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4120,7 +3312,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4130,13 +3325,17 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
                   - status
   /resource/{resourceId}/users/add:
     post:
-      description: Add a single user to a resource.
+      description: >-
+        Add a single user to a resource. When the resource has an inline policy
+        defined (no shared resource policy assigned), the user is added to the
+        inline policy instead of directly to the resource.
       tags:
         - Public Resource
         - User
@@ -4168,7 +3367,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4178,6 +3380,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4216,7 +3419,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4226,6 +3432,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4252,7 +3459,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4262,6 +3472,595 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /org/{orgId}/resource-policy/{niceId}:
+    get:
+      description: >-
+        Get a resource policy by orgId and niceId. NiceId is a readable ID for
+        the resource and unique on a per org basis.
+      tags:
+        - Organization
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: orgId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: niceId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /resource-policy/{resourcePolicyId}:
+    get:
+      description: Get a resource policy by its resourcePolicyId.
+      tags:
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: number
+          required: true
+          name: resourcePolicyId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+    put:
+      description: Update a resource policy.
+      tags:
+        - Organization
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: resourcePolicyId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                niceId:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /resource/{resourceId}/policies:
+    get:
+      description: Get the inline and shared policies associated with a resource.
+      tags:
+        - Public Resource
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: resourceId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /resource-policy/{resourceId}/access-control:
+    post:
+      description: >-
+        Set access control users for a resource policy, including SSO, users,
+        roles, Identity provider.
+      tags:
+        - Policy
+        - User
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: resourcePolicyId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sso:
+                  type: boolean
+                userIds:
+                  type: array
+                  items:
+                    type: string
+                roleIds:
+                  type: array
+                skipToIdpId:
+                  type: integer
+                  description: Page number to retrieve
+              required:
+                - sso
+                - userIds
+                - roleIds
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /resource-policy/{resourcePolicyId}/password:
+    put:
+      description: >-
+        Set the password for a resource policy. Setting the password to null
+        will remove it.
+      tags:
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: resourcePolicyId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  nullable: true
+                  minLength: 4
+                  maxLength: 100
+              required:
+                - password
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /resource-policy/{resourcePolicyId}/pincode:
+    put:
+      description: >-
+        Set the PIN code for a resource policy. Setting the PIN code to null
+        will remove it.
+      tags:
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: resourcePolicyId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                pincode:
+                  anyOf:
+                    - type: string
+                      pattern: ^\d{6}$
+                    - nullable: true
+              required:
+                - pincode
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /resource-policy/{resourcePolicyId}/header-auth:
+    put:
+      description: >-
+        Set or update the header authentication for a resource policy. If user
+        and password is not provided, it will remove the header authentication.
+      tags:
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: resourcePolicyId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                headerAuth:
+                  type: object
+                  nullable: true
+                  properties:
+                    user:
+                      type: string
+                      minLength: 4
+                      maxLength: 100
+                    password:
+                      type: string
+                      minLength: 4
+                      maxLength: 100
+                    extendedCompatibility:
+                      type: boolean
+                  required:
+                    - user
+                    - password
+                    - extendedCompatibility
+              required:
+                - headerAuth
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /resource-policy/{resourcePolicyId}/whitelist:
+    put:
+      description: >-
+        Set email whitelist for a resource policy. This will replace all
+        existing emails.
+      tags:
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: resourcePolicyId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                emailWhitelistEnabled:
+                  type: boolean
+                emails:
+                  type: array
+                  items:
+                    anyOf:
+                      - type: string
+                        format: email
+                      - type: string
+                        pattern: ^\*@[\w.-]+\.[a-zA-Z]{2,}$
+                  maxItems: 50
+              required:
+                - emailWhitelistEnabled
+                - emails
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /resource-policy/{resourcePolicyId}/rules:
+    put:
+      description: >-
+        Set all rules for a resource policy at once. This will replace all
+        existing rules.
+      tags:
+        - Policy
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: resourcePolicyId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                applyRules:
+                  type: boolean
+                rules:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      ruleId:
+                        type: integer
+                        minimum: 0
+                        exclusiveMinimum: true
+                      action:
+                        type: string
+                        enum:
+                          - ACCEPT
+                          - DROP
+                          - PASS
+                        description: rule action
+                      match:
+                        type: string
+                        enum:
+                          - CIDR
+                          - IP
+                          - PATH
+                          - COUNTRY
+                          - COUNTRY_IS_NOT
+                          - ASN
+                          - REGION
+                        description: rule match
+                      value:
+                        type: string
+                        minLength: 1
+                      priority:
+                        type: integer
+                        description: Rule priority
+                      enabled:
+                        type: boolean
+                    required:
+                      - action
+                      - match
+                      - value
+                      - priority
+                    additionalProperties: false
+              required:
+                - applyRules
+                - rules
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
                   - success
                   - error
                   - message
@@ -4400,7 +4199,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4410,6 +4212,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4496,7 +4299,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4506,6 +4312,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4537,7 +4344,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4547,6 +4357,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4577,7 +4388,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4587,6 +4401,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4626,7 +4441,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4636,6 +4454,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4734,7 +4553,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4744,6 +4566,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4779,7 +4602,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4789,6 +4615,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -4909,7 +4736,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -4919,6 +4749,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5008,7 +4839,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5018,6 +4852,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5045,7 +4880,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5055,6 +4893,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5093,7 +4932,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5103,6 +4945,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5134,7 +4977,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5144,6 +4990,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5378,7 +5225,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5388,6 +5238,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5416,7 +5267,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5426,6 +5280,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5468,7 +5323,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5478,6 +5336,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5503,7 +5362,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5513,6 +5375,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5541,7 +5404,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5551,6 +5417,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5579,7 +5446,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5589,6 +5459,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5617,7 +5488,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5627,6 +5501,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5655,7 +5530,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5665,6 +5543,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5751,6 +5630,13 @@ paths:
             Defaults to 'active'.
           name: status
           in: query
+        - schema:
+            type: array
+            description: Filter by client labels
+          required: false
+          description: Filter by client labels
+          name: labels
+          in: query
       responses:
         '200':
           description: Successful response
@@ -5760,7 +5646,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5770,6 +5659,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5891,7 +5781,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5901,6 +5794,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5934,7 +5828,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -5944,6 +5841,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -5999,7 +5897,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6009,6 +5910,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6037,7 +5939,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6047,6 +5952,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6075,7 +5981,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6085,6 +5994,1300 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /org/{orgId}/site-resource:
+    put:
+      description: Create a new site resource.
+      tags:
+        - Private Resource
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: orgId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                niceId:
+                  type: string
+                mode:
+                  type: string
+                  enum:
+                    - host
+                    - cidr
+                    - http
+                    - ssh
+                ssl:
+                  type: boolean
+                scheme:
+                  type: string
+                  enum:
+                    - http
+                    - https
+                siteIds:
+                  type: array
+                  items:
+                    type: integer
+                siteId:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+                destinationPort:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+                destination:
+                  type: string
+                  nullable: true
+                  minLength: 1
+                enabled:
+                  type: boolean
+                  default: true
+                alias:
+                  type: string
+                  pattern: >-
+                    ^(?:[a-zA-Z0-9*?](?:[a-zA-Z0-9*?-]{0,61}[a-zA-Z0-9*?])?\.)+[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$
+                  description: >-
+                    Fully qualified domain name with optional wildcards, e.g.,
+                    example.internal, *.example.internal, or
+                    host-0?.example.internal
+                  example: service.example.internal
+                userIds:
+                  type: array
+                  items:
+                    type: string
+                roleIds:
+                  type: array
+                  items:
+                    type: integer
+                clientIds:
+                  type: array
+                  items:
+                    type: integer
+                tcpPortRangeString:
+                  type: string
+                  description: >-
+                    Port range string. Use "*" for all ports, a comma-separated
+                    list of ports, or ranges (e.g., "80,443,8000-9000"). Ports
+                    must be between 1 and 65535.
+                  example: 80,443,8000-9000
+                udpPortRangeString:
+                  type: string
+                  description: >-
+                    Port range string. Use "*" for all ports, a comma-separated
+                    list of ports, or ranges (e.g., "80,443,8000-9000"). Ports
+                    must be between 1 and 65535.
+                  example: 80,443,8000-9000
+                disableIcmp:
+                  type: boolean
+                authDaemonPort:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+                authDaemonMode:
+                  type: string
+                  enum:
+                    - site
+                    - remote
+                    - native
+                pamMode:
+                  type: string
+                  enum:
+                    - passthrough
+                    - push
+                domainId:
+                  type: string
+                subdomain:
+                  type: string
+              required:
+                - name
+                - mode
+                - userIds
+                - roleIds
+                - clientIds
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}:
+    delete:
+      description: Delete a site resource.
+      tags:
+        - Private Resource
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 0
+            exclusiveMinimum: true
+          required: true
+          name: siteResourceId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+    get:
+      description: Get a specific site resource by siteResourceId.
+      tags:
+        - Private Resource
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: number
+          required: true
+          name: siteResourceId
+          in: path
+        - schema:
+            type: number
+          required: true
+          name: siteId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: orgId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+    post:
+      description: Update a site resource.
+      tags:
+        - Private Resource
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 0
+            exclusiveMinimum: true
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                siteIds:
+                  type: array
+                  items:
+                    type: integer
+                siteId:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+                niceId:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  pattern: ^[a-zA-Z0-9-]+$
+                mode:
+                  type: string
+                  enum:
+                    - host
+                    - cidr
+                    - http
+                    - ssh
+                ssl:
+                  type: boolean
+                scheme:
+                  type: string
+                  nullable: true
+                  enum:
+                    - http
+                    - https
+                    - null
+                destinationPort:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                  exclusiveMinimum: true
+                destination:
+                  type: string
+                  nullable: true
+                  minLength: 1
+                enabled:
+                  type: boolean
+                alias:
+                  type: string
+                  nullable: true
+                  pattern: >-
+                    ^(?:[a-zA-Z0-9*?](?:[a-zA-Z0-9*?-]{0,61}[a-zA-Z0-9*?])?\.)+[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$
+                  description: >-
+                    Fully qualified domain name with optional wildcards, e.g.,
+                    example.internal, *.example.internal, or
+                    host-0?.example.internal
+                  example: service.example.internal
+                userIds:
+                  type: array
+                  items:
+                    type: string
+                roleIds:
+                  type: array
+                  items:
+                    type: integer
+                clientIds:
+                  type: array
+                  items:
+                    type: integer
+                tcpPortRangeString:
+                  type: string
+                  description: >-
+                    Port range string. Use "*" for all ports, a comma-separated
+                    list of ports, or ranges (e.g., "80,443,8000-9000"). Ports
+                    must be between 1 and 65535.
+                  example: 80,443,8000-9000
+                udpPortRangeString:
+                  type: string
+                  description: >-
+                    Port range string. Use "*" for all ports, a comma-separated
+                    list of ports, or ranges (e.g., "80,443,8000-9000"). Ports
+                    must be between 1 and 65535.
+                  example: 80,443,8000-9000
+                disableIcmp:
+                  type: boolean
+                authDaemonPort:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                  exclusiveMinimum: true
+                authDaemonMode:
+                  type: string
+                  enum:
+                    - site
+                    - remote
+                    - native
+                pamMode:
+                  type: string
+                  enum:
+                    - passthrough
+                    - push
+                domainId:
+                  type: string
+                subdomain:
+                  type: string
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /org/{orgId}/site/{siteId}/resource/nice/{niceId}:
+    get:
+      description: Get a specific site resource by niceId.
+      tags:
+        - Private Resource
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: niceId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: orgId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /org/{orgId}/site/{siteId}/resources:
+    get:
+      description: List site resources for a site.
+      tags:
+        - Private Resource
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 0
+            exclusiveMinimum: true
+          required: true
+          name: siteId
+          in: path
+        - schema:
+            type: string
+          required: true
+          name: orgId
+          in: path
+        - schema:
+            type: string
+            default: '100'
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            default: '0'
+          required: false
+          name: offset
+          in: query
+        - schema:
+            type: string
+            enum:
+              - name
+            description: Field to sort by
+          required: false
+          description: Field to sort by
+          name: sort_by
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+            description: Sort order
+          required: false
+          description: Sort order
+          name: order
+          in: query
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /org/{orgId}/site-resources:
+    get:
+      description: List all site resources for an organization.
+      tags:
+        - Private Resource
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: orgId
+          in: path
+        - schema:
+            type: integer
+            default: 20
+            description: Number of items per page
+          required: false
+          description: Number of items per page
+          name: pageSize
+          in: query
+        - schema:
+            type: integer
+            default: 1
+            description: Page number to retrieve
+          required: false
+          description: Page number to retrieve
+          name: page
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: query
+          in: query
+        - schema:
+            type: string
+            enum:
+              - host
+              - cidr
+              - http
+            description: Filter site resources by mode
+          required: false
+          description: Filter site resources by mode
+          name: mode
+          in: query
+        - schema:
+            type: string
+            enum:
+              - name
+            description: Field to sort by
+          required: false
+          description: Field to sort by
+          name: sort_by
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+            description: Sort order
+          required: false
+          description: Sort order
+          name: order
+          in: query
+        - schema:
+            type: integer
+            description: >-
+              When set, only site resources associated with this site (via
+              network) are returned
+          required: false
+          description: >-
+            When set, only site resources associated with this site (via
+            network) are returned
+          name: siteId
+          in: query
+        - schema:
+            type: array
+            description: Filter by resource labels
+          required: false
+          description: Filter by resource labels
+          name: labels
+          in: query
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/roles:
+    get:
+      description: List all roles for a site resource.
+      tags:
+        - Private Resource
+        - Role
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+    post:
+      description: Set roles for a site resource. This will replace all existing roles.
+      tags:
+        - Private Resource
+        - Role
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roleIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    exclusiveMinimum: true
+              required:
+                - roleIds
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/users:
+    get:
+      description: List all users for a site resource.
+      tags:
+        - Private Resource
+        - User
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+    post:
+      description: Set users for a site resource. This will replace all existing users.
+      tags:
+        - Private Resource
+        - User
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userIds:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - userIds
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/clients:
+    get:
+      description: List all clients for a site resource.
+      tags:
+        - Private Resource
+        - Client
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+    post:
+      description: >-
+        Set clients for a site resource. This will replace all existing clients.
+        Clients with a userId cannot be added.
+      tags:
+        - Private Resource
+        - Client
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                clientIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    exclusiveMinimum: true
+              required:
+                - clientIds
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/roles/add:
+    post:
+      description: Add a single role to a site resource.
+      tags:
+        - Private Resource
+        - Role
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roleId:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+              required:
+                - roleId
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/roles/remove:
+    post:
+      description: Remove a single role from a site resource.
+      tags:
+        - Private Resource
+        - Role
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                roleId:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+              required:
+                - roleId
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/users/add:
+    post:
+      description: Add a single user to a site resource.
+      tags:
+        - Private Resource
+        - User
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId:
+                  type: string
+              required:
+                - userId
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/users/remove:
+    post:
+      description: Remove a single user from a site resource.
+      tags:
+        - Private Resource
+        - User
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId:
+                  type: string
+              required:
+                - userId
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/clients/add:
+    post:
+      description: >-
+        Add a single client to a site resource. Clients with a userId cannot be
+        added.
+      tags:
+        - Private Resource
+        - Client
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                clientId:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+              required:
+                - clientId
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /client/{clientId}/site-resources:
+    post:
+      description: Add a machine client to multiple site resources at once.
+      tags:
+        - Client
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 0
+            exclusiveMinimum: true
+          required: true
+          name: clientId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                siteResourceIds:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: 0
+                    exclusiveMinimum: true
+                  minItems: 1
+              required:
+                - siteResourceIds
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
+                  - success
+                  - error
+                  - message
+                  - status
+  /site-resource/{siteResourceId}/clients/remove:
+    post:
+      description: >-
+        Remove a single client from a site resource. Clients with a userId
+        cannot be removed.
+      tags:
+        - Private Resource
+        - Client
+      security:
+        - Bearer Auth: []
+      parameters:
+        - schema:
+            type: string
+          required: true
+          name: siteResourceId
+          in: path
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                clientId:
+                  type: integer
+                  minimum: 0
+                  exclusiveMinimum: true
+              required:
+                - clientId
+              additionalProperties: false
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    nullable: true
+                    additionalProperties:
+                      nullable: true
+                  success:
+                    type: boolean
+                  error:
+                    type: boolean
+                  message:
+                    type: string
+                  status:
+                    type: number
+                required:
+                  - data
                   - success
                   - error
                   - message
@@ -6117,6 +7320,8 @@ paths:
                   exclusiveMinimum: true
                 title:
                   type: string
+                path:
+                  type: string
                 description:
                   type: string
               additionalProperties: false
@@ -6129,7 +7334,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6139,6 +7347,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6177,7 +7386,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6187,6 +7399,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6226,7 +7439,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6236,6 +7452,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6262,7 +7479,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6272,6 +7492,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6478,7 +7699,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6488,6 +7712,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6514,7 +7739,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6524,6 +7752,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6703,7 +7932,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6713,6 +7945,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6890,7 +8123,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6900,6 +8136,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6937,7 +8174,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6947,6 +8187,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -6980,7 +8221,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -6990,6 +8234,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -7017,7 +8262,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -7027,6 +8275,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -7145,7 +8394,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -7155,6 +8407,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -7401,7 +8654,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -7411,6 +8667,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -7458,7 +8715,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -7468,6 +8728,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
@@ -7487,7 +8748,10 @@ paths:
                 type: object
                 properties:
                   data:
+                    type: object
                     nullable: true
+                    additionalProperties:
+                      nullable: true
                   success:
                     type: boolean
                   error:
@@ -7497,6 +8761,7 @@ paths:
                   status:
                     type: number
                 required:
+                  - data
                   - success
                   - error
                   - message
