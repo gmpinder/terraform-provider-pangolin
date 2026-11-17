@@ -63,10 +63,4 @@
       "description": "terraform-plugin-testing v1.16.0 source: Go framework for acceptance tests (`make test-acc`, TF_ACC=1).",
     },
   },
-  // Provider-creation documentation: the 13-part tutorial series for writing
-  // terraform-plugin-framework providers, which OpenTofu providers follow as well.
-  // Temporarily disabled:
-  // "instructions": [
-  //   "https://developer.hashicorp.com/terraform/tutorials/providers-plugin-framework",
-  // ],
 }

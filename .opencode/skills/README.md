@@ -1,0 +1,15 @@
+# Local skills
+
+One skill per Terraform object implemented by terraform-provider-pangolin. Each SKILL.md summarizes the object for practitioners; `reference/internals.md` carries the cited schema, endpoints, error strings, and code discrepancies. Descriptions stay terse and name a single trigger; every trigger token a skill answers to lives in the table below.
+
+| Skill | Object | Trigger |
+|---|---|---|
+| `pangolin-site` | `resource "pangolin_site"` | managing a site; `resource_site.go`; `Error reading role` |
+| `pangolin-site-data-source` | `data "pangolin_site"` | resolving a site id by name; `data_source_site.go`; `Site not found` |
+| `pangolin-site-resource` | `resource "pangolin_site_resource"` | managing a site resource; `site_ids`; `resource_site_resource.go`; `Failed to get roles for site resource` |
+| `pangolin-target` | `resource "pangolin_target"` | managing a target; `resource_target.go`; `health_check`; `PUT /resource/{id}/target` |
+| `pangolin-resource` | `resource "pangolin_resource"` | managing an org resource; http/proxy split; `resource_resource.go`; `checkConflicts`; `PUT /org/{org}/resource`; `GET /resource/{id}` |
+| `pangolin-rule` | `resource "pangolin_rule"` | managing a resource rule; `resource_rule.go`; `action`/`match` enums; `Failed to get rule`; `PUT /resource/{id}/rule` |
+| `pangolin-role` | `resource "pangolin_role"` | managing an org role; `resource_role.go`; `Error reading role`; `org_id/role_id` import; delete workaround `{"roleId": "2"}` |
+| `pangolin-role-data-source` | `data "pangolin_role"` | resolving a role by exact name; `data_source_role.go`; `Role not found`; `GET /org/{org}/roles`; case-sensitive match |
+| `pangolin-idp` | `resource "pangolin_idp"` | managing a global OIDC IdP; `resource_idp.go`; the broken `IdpPost` struct; `Error updating Idp`; `PUT /idp/oidc` |
