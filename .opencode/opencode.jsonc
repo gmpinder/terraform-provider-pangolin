@@ -36,10 +36,37 @@
       "repository": "opentofu/registry",
       "description": "OpenTofu registry repo: provider publishing metadata, inclusion POLICY.md, and CONTRIBUTING.md. Use when publishing an OpenTofu provider.",
     },
+    // Direct Go dependencies from go.mod, pinned to the exact tagged versions in use.
+    "tf-plugin-framework": {
+      "repository": "hashicorp/terraform-plugin-framework",
+      "branch": "v1.19.0",
+      "description": "terraform-plugin-framework v1.19.0 source: the core API for defining components, resources, and schemas in this provider.",
+    },
+    "tf-plugin-framework-validators": {
+      "repository": "hashicorp/terraform-plugin-framework-validators",
+      "branch": "v0.19.0",
+      "description": "terraform-plugin-framework-validators v0.19.0 source: reusable validators for required/exclusive/conditional schema fields.",
+    },
+    "tf-plugin-go": {
+      "repository": "hashicorp/terraform-plugin-go",
+      "branch": "v0.31.0",
+      "description": "terraform-plugin-go v0.31.0 source: low-level Go types behind the plugin protocol (value encoding, plugin responses).",
+    },
+    "tf-plugin-docs": {
+      "repository": "hashicorp/terraform-plugin-docs",
+      "branch": "v0.25.0",
+      "description": "terraform-plugin-docs v0.25.0 source: tooling behind `make docs`, including schema descriptions and examples/ for provider docs.",
+    },
+    "tf-plugin-testing": {
+      "repository": "hashicorp/terraform-plugin-testing",
+      "branch": "v1.16.0",
+      "description": "terraform-plugin-testing v1.16.0 source: Go framework for acceptance tests (`make test-acc`, TF_ACC=1).",
+    },
   },
   // Provider-creation documentation: the 13-part tutorial series for writing
   // terraform-plugin-framework providers, which OpenTofu providers follow as well.
-  "instructions": [
-    "https://developer.hashicorp.com/terraform/tutorials/providers-plugin-framework",
-  ],
+  // Temporarily disabled:
+  // "instructions": [
+  //   "https://developer.hashicorp.com/terraform/tutorials/providers-plugin-framework",
+  // ],
 }
