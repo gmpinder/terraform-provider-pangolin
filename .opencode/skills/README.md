@@ -1,6 +1,6 @@
 # Local skills
 
-One skill per Terraform object implemented by terraform-provider-pangolin. Each SKILL.md summarizes the object for practitioners; `reference/internals.md` carries the cited schema, endpoints, error strings, and code discrepancies. Descriptions stay terse and name a single trigger; every trigger token a skill answers to lives in the table below.
+One skill per Terraform object implemented by terraform-provider-pangolin, plus one cross-cutting ledger (`provider-defects`). Each object SKILL.md summarizes the object for practitioners; `reference/internals.md` carries the cited schema, endpoints, error strings, and code discrepancies. Descriptions stay terse and name a single trigger; every trigger token a skill answers to lives in the table below.
 
 | Skill | Object | Trigger |
 |---|---|---|
@@ -13,3 +13,4 @@ One skill per Terraform object implemented by terraform-provider-pangolin. Each 
 | `pangolin-role` | `resource "pangolin_role"` | managing an org role; `resource_role.go`; `Error reading role`; `org_id/role_id` import; delete workaround `{"roleId": "2"}` |
 | `pangolin-role-data-source` | `data "pangolin_role"` | resolving a role by exact name; `data_source_role.go`; `Role not found`; `GET /org/{org}/roles`; case-sensitive match |
 | `pangolin-idp` | `resource "pangolin_idp"` | managing a global OIDC IdP; `resource_idp.go`; the broken `IdpPost` struct; `Error updating Idp`; `PUT /idp/oidc` |
+| `provider-defects` | (cross-cutting) | maintenance ledger of recorded holes; `IdpPost`; empty `ConflictsWith()`; hardcoded `{"roleId": "2"}`; `nice_id` regex; `site_id = 123`; objects with no test file |

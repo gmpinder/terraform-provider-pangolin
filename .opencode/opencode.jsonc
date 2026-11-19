@@ -8,9 +8,29 @@
       "effect": "deny"
     },
     {
+      "action": "edit",
+      "resource": "test/env/config/**",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "docs/**",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "Makefile",
+      "effect": "deny"
+    },
+    {
       "action": "shell",
       "resource": "make *",
       "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "podman *",
+      "effect": "ask"
     },
     {
       "action": "websearch",
