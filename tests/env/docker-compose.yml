@@ -13,15 +13,15 @@ services:
       - --generateAndSaveKeyTo=/var/config/key
       - --remoteConfig=http://pangolin:3001/api/v1/
     volumes:
-      - ./config/:/var/config
+      - ./config/:/var/config:z
     cap_add:
       - NET_ADMIN
       - SYS_MODULE
     ports:
       - 51820:51820/udp
       - 21820:21820/udp
-      - 443:443
-      - 80:80
+      - 8443:443
+      - 8880:80
     networks:
       - terraform-pangolin-provider
   pangolin:
@@ -32,7 +32,7 @@ services:
     environment:
       PANGOLIN_CONFIG: /app/config/config.yml
     volumes:
-      - ./config:/app/config
+      - ./config:/app/config:z
     ports:
       - "3000:3000" # External API?
       - "3001:3001" # Internal API
