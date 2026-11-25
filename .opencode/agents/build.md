@@ -23,6 +23,12 @@ permissions:
   - action: shell
     resource: "git diff*"
     effect: allow
+  - action: shell
+    resource: "git rm*"
+    effect: allow
+  - action: shell
+    resource: "git mv*"
+    effect: allow
   - action: subagent
     resource: "*"
     effect: deny

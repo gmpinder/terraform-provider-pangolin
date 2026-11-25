@@ -26,6 +26,18 @@ permissions:
   - action: edit
     resource: internal/client/**
     effect: allow
+  - action: shell
+    resource: "git mv internal/client/*"
+    effect: allow
+  - action: shell
+    resource: "git rm internal/client/*"
+    effect: allow
+  - action: shell
+    resource: "pwd"
+    effect: allow
+  - action: shell
+    resource: "ls *"
+    effect: allow
 ---
 
 Write Go interface code for the Pangolin Integration API inside `internal/client/`.

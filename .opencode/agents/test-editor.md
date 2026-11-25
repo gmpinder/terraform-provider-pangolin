@@ -20,6 +20,18 @@ permissions:
   - action: edit
     resource: "**/*_test.go"
     effect: allow
+  - action: shell
+    resource: "git mv *_test.go *_test.go"
+    effect: allow
+  - action: shell
+    resource: "git rm *_test.go"
+    effect: allow
+  - action: shell
+    resource: "pwd"
+    effect: allow
+  - action: shell
+    resource: "ls *"
+    effect: allow
 ---
 
 Edit Go test files for the Pangolin provider and keep changes scoped to tests.

@@ -35,6 +35,18 @@ permissions:
   - action: skill
     resource: "*"
     effect: allow
+  - action: shell
+    resource: "git mv provider/*"
+    effect: allow
+  - action: shell
+    resource: "git rm provider/*"
+    effect: allow
+  - action: shell
+    resource: "pwd"
+    effect: allow
+  - action: shell
+    resource: "ls *"
+    effect: allow
 ---
 
 Edit one Terraform construct at a time in this provider, keeping it non-breaking and wired to the client.
