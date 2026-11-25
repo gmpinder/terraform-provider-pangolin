@@ -13,9 +13,6 @@ Go provider for the Pangolin Integration API, built on the Terraform Plugin Fram
 
 ## Commands
 
-- Build locally with `go build -o terraform-provider-pangolin`.
-- Check style with `golangci-lint`, configured by `.golangci.yml`.
-- Run `go mod tidy` before opening a pull request.
 - Regenerate docs with `make docs`; edit `examples/` and schema descriptions.
 - Run acceptance tests with `make test-acc`.
 - Start the test stack with `make test-env-up`; stop with `test-env-down`.

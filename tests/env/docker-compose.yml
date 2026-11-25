@@ -2,7 +2,7 @@ networks:
   terraform-pangolin-provider:
 services:
   gerbil:
-    image: docker.io/fosrl/gerbil:1.3.0
+    image: docker.io/fosrl/gerbil:latest
     container_name: gerbil
     restart: unless-stopped
     depends_on:
