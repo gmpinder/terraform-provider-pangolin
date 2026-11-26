@@ -8,8 +8,6 @@ import (
 
 type Resource struct {
 	Name                  *string         `json:"name,omitempty"`
-	Http                  *bool           `json:"http,omitempty"`
-	Protocol              *string         `json:"protocol,omitempty"`
 	EmailWhitelistEnabled *bool           `json:"emailWhitelistEnabled,omitempty"`
 	Subdomain             *string         `json:"subdomain,omitempty"`
 	ApplyRules            *bool           `json:"applyRules,omitempty"`
@@ -29,6 +27,8 @@ type Resource struct {
 	ProxyProtocol         *bool           `json:"proxyProtocol,omitempty"`
 	ProxyProtocolVersion  *int32          `json:"proxyProtocolVersion,omitempty"`
 	PostAuthPath          *string         `json:"postAuthPath,omitempty"`
+	Mode                  *string         `json:"mode,omitempty"`
+	RequestHeaders        ResourceHeaders `json:"requestHeaders,omitempty"`
 }
 
 type ResourceHeader struct {
@@ -97,37 +97,59 @@ func readToResourceHeaders(input []byte, th *ResourceHeaders) error {
 	return nil
 }
 
+// decodeResource decodes the resource row returned by PUT /org/{orgId}/resource,
+// GET /resource/{resourceId} and POST /resource/{resourceId}. Pangolin 1.26.0
+// returns `mode` and `requestHeaders`/`responseHeaders` rather than the legacy
+// `http`, `protocol` and `headers` keys, so on the response side only `headers`
+// is mirrored from `requestHeaders`; the legacy pair is no longer sent on
+// requests even though the wire still accepts it
+// (server/routers/resource/createResource.ts:53-81 `resolveModeFromLegacyFields`).
+// No member is dereferenced.
+func decodeResource(data []byte) (*Resource, error) {
+	var out Resource
+	err := json.Unmarshal(data, &out)
+	if err != nil {
+		return &out, err
+	}
+
+	if len(out.Headers) == 0 && len(out.RequestHeaders) > 0 {
+		out.Headers = out.RequestHeaders
+	}
+
+	return &out, nil
+}
+
+// CreateResource issues PUT /org/{orgId}/resource and decodes the returned row
+// with decodeResource, which mirrors `requestHeaders` into `headers`.
 func (c *Client) CreateResource(orgID string, res *Resource) (*Resource, error) {
 	path := fmt.Sprintf("/org/%s/resource", orgID)
 	data, err := c.doRequest("PUT", path, res)
 	if err != nil {
 		return nil, err
 	}
-	var out Resource
-	err = json.Unmarshal(data, &out)
-	return &out, err
+	return decodeResource(data)
 }
 
+// GetResource issues GET /resource/{resourceId} and decodes the returned row
+// with decodeResource, which mirrors `requestHeaders` into `headers`.
 func (c *Client) GetResource(resID int64) (*Resource, error) {
 	path := fmt.Sprintf("/resource/%d", resID)
 	data, err := c.doRequest("GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
-	var out Resource
-	err = json.Unmarshal(data, &out)
-	return &out, err
+	return decodeResource(data)
 }
 
+// UpdateResource issues POST /resource/{resourceId} and decodes the returned row
+// with decodeResource, which mirrors `requestHeaders` into `headers`.
 func (c *Client) UpdateResource(resID int64, res *Resource) (*Resource, error) {
 	path := fmt.Sprintf("/resource/%d", resID)
 	data, err := c.doRequest("POST", path, res)
 	if err != nil {
 		return nil, err
 	}
-	var out Resource
-	err = json.Unmarshal(data, &out)
-	return &out, err
+	return decodeResource(data)
 }
 
 func (c *Client) UpdateResourceUsers(resID int64, users []string) error {

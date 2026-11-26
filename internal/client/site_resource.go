@@ -24,9 +24,48 @@ type SiteResource struct {
 	DisableIcmp        *bool    `json:"disableIcmp,omitempty"`
 }
 
+// SiteResourceCreate is the request body for PUT /org/{orgId}/site-resource
+// (openapi.yaml:11546-11672). That body admits no "enabled" key — enabled is
+// absent from the create body and unverified there; the pinned reference
+// validates it with z.strictObject (createSiteResource.ts:51, .strict() at
+// :93), so sending enabled yields "Unrecognized key: \"enabled\"". It also
+// admits no "siteResourceId" key. Update (POST /site-resource/{siteResourceId})
+// does accept enabled (openapi.yaml:12017).
+type SiteResourceCreate struct {
+	Name               *string  `json:"name,omitempty"`
+	Mode               *string  `json:"mode,omitempty"`
+	SiteIDs            []int64  `json:"siteIds"`
+	Destination        *string  `json:"destination,omitempty"`
+	Alias              *string  `json:"alias,omitempty"`
+	UserIDs            []string `json:"userIds"`
+	RoleIDs            []int64  `json:"roleIds"`
+	ClientIDs          []int64  `json:"clientIds"`
+	TCPPortRangeString *string  `json:"tcpPortRangeString,omitempty"`
+	UDPPortRangeString *string  `json:"udpPortRangeString,omitempty"`
+	DisableIcmp        *bool    `json:"disableIcmp,omitempty"`
+}
+
+// CreateSiteResource issues PUT /org/{orgId}/site-resource.
 func (c *Client) CreateSiteResource(orgID string, res *SiteResource) (*SiteResource, error) {
+	// Project res onto the create-only shape: the provider sets Enabled
+	// (provider/resource_site_resource.go:356), but the create body rejects
+	// it. The response is the DB row and does carry enabled, so decode into
+	// SiteResource as before.
+	body := SiteResourceCreate{
+		Name:               res.Name,
+		Mode:               res.Mode,
+		SiteIDs:            res.SiteIDs,
+		Destination:        res.Destination,
+		Alias:              res.Alias,
+		UserIDs:            res.UserIDs,
+		RoleIDs:            res.RoleIDs,
+		ClientIDs:          res.ClientIDs,
+		TCPPortRangeString: res.TCPPortRangeString,
+		UDPPortRangeString: res.UDPPortRangeString,
+		DisableIcmp:        res.DisableIcmp,
+	}
 	path := fmt.Sprintf("/org/%s/site-resource", orgID)
-	data, err := c.doRequest("PUT", path, res)
+	data, err := c.doRequest("PUT", path, body)
 	if err != nil {
 		return nil, err
 	}

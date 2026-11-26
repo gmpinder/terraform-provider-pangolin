@@ -54,17 +54,17 @@ Only the site reference changed; every other attribute appears in both, same ord
 
 ## Operations and client endpoints (`internal/client/site_resource.go`)
 
-- Create: `CreateSiteResource` → `PUT /org/%s/site-resource` (`internal/client/site_resource.go:27-36`, path `:28`, method `:29`), called at `provider/resource_site_resource.go:384`.
-- Read: `GetSiteResource` has no endpoint of its own — it calls `ListSiteResources` → `GET /org/%s/site-resources` (`internal/client/site_resource.go:39`, GET `:40`) and scans the result for a match at `:57-61`; called from the resource at `provider/resource_site_resource.go:416`.
-- Roles: `GetSiteResourceRoles` → `GET /site-resource/%d/roles` (`internal/client/site_resource.go:83-84`), called at `provider/resource_site_resource.go:436`. Deduped via a `seen` map at `internal/client/site_resource.go:97-102`; returns Go `int` (`:82`).
-- Users: `GetSiteResourceUsers` → `GET /site-resource/%d/users` (`internal/client/site_resource.go:108-109`), called at `provider/resource_site_resource.go:446`; no dedup; returns `[]string` of `userId`.
-- Clients: `GetSiteResourceClients` → `GET /site-resource/%d/clients` (`internal/client/site_resource.go:129-130`), called at `provider/resource_site_resource.go:456`; no dedup.
-- Update: `UpdateSiteResource` → `POST /site-resource/%d` (`internal/client/site_resource.go:66-67`), called at `provider/resource_site_resource.go:501`.
-- Delete: `DeleteSiteResource` → `DELETE /site-resource/%d` (`internal/client/site_resource.go:77-78`), called at `provider/resource_site_resource.go:520`.
+- Create: `CreateSiteResource` → `PUT /org/%s/site-resource` (`internal/client/site_resource.go:49`, path `:67`, method `:68`), called at `provider/resource_site_resource.go:384`. It projects the `SiteResource` argument onto a flat `SiteResourceCreate` (`internal/client/site_resource.go:34-46`, built at `:54-66`) that omits `enabled` and `siteResourceId`; the provider still sets `Enabled` on the full struct at `provider/resource_site_resource.go:356`, but the projection drops it before the wire.
+- Read: `GetSiteResource` has no endpoint of its own — it calls `ListSiteResources` → `GET /org/%s/site-resources` (`internal/client/site_resource.go:77`, GET `:79`) and scans the result for a match at `:96-100`; called from the resource at `provider/resource_site_resource.go:416`.
+- Roles: `GetSiteResourceRoles` → `GET /site-resource/%d/roles` (`internal/client/site_resource.go:121-122`), called at `provider/resource_site_resource.go:436`. Deduped via a `seen` map; returns Go `int` (`:121`).
+- Users: `GetSiteResourceUsers` → `GET /site-resource/%d/users` (`internal/client/site_resource.go:146-147`), called at `provider/resource_site_resource.go:446`; no dedup; returns `[]string` of `userId`.
+- Clients: `GetSiteResourceClients` → `GET /site-resource/%d/clients` (`internal/client/site_resource.go:167-168`), called at `provider/resource_site_resource.go:456`; no dedup.
+- Update: `UpdateSiteResource` → `POST /site-resource/%d` (`internal/client/site_resource.go:104-106`), called at `provider/resource_site_resource.go:501`.
+- Delete: `DeleteSiteResource` → `DELETE /site-resource/%d` (`internal/client/site_resource.go:115-117`), called at `provider/resource_site_resource.go:520`.
 
 ## Read behavior details
 
-- Miss error from the list-scan: `fmt.Errorf("failed to find site resource %d for org %s", resID, orgID)` at `internal/client/site_resource.go:62`; surfaced as AddError `Error reading site resource` at `provider/resource_site_resource.go:418` with `return`, so a remote miss never removes state (`:408-420`).
+- Miss error from the list-scan: `fmt.Errorf("failed to find site resource %d for org %s", resID, orgID)` at `internal/client/site_resource.go:101`; surfaced as AddError `Error reading site resource` at `provider/resource_site_resource.go:418` with `return`, so a remote miss never removes state (`:408-420`).
 - Sub-fetch errors are added without `return` and rely on else-branches: roles at `:439`, users at `:448`, clients at `:458` — all three titled `Failed to get roles for site resource` (copy-paste). State is still set at `:465` alongside the diagnostics.
 
 ## ID handling
@@ -91,7 +91,7 @@ Only the site reference changed; every other attribute appears in both, same ord
 ## Other behaviors
 
 - `Update` re-sends `res.SiteIDs` (`provider/resource_site_resource.go:492`) although `site_ids` is `RequiresReplace` — dead code for that field.
-- `GetSiteResourceRoles` / `GetSiteResourceClients` return Go `int`, not `int64` (`internal/client/site_resource.go:82`, `:128`), while the schema declares `Int64Type` elements.
+- `GetSiteResourceRoles` / `GetSiteResourceClients` return Go `int`, not `int64` (`internal/client/site_resource.go:121`, `:167`), while the schema declares `Int64Type` elements.
 - No 404 tolerance anywhere: `doRequest` turns any non-2xx into an error, and `Delete` (`provider/resource_site_resource.go:520-524`) makes that a hard failure.
 
 ## Acceptance tests (`provider/resource_site_resource_test.go`)
@@ -105,7 +105,12 @@ Only the site reference changed; every other attribute appears in both, same ord
 ## Docs vs code (`docs/resources/site_resource.md`)
 
 - tfplugindocs-generated (marker at `:2`, schema block at `:30`).
-- Example (`:15-28`) uses the stale V0 form `site_id = 123` at `docs/resources/site_resource.md:18` — invalid against schemaV1, which requires `site_ids = [...]`.
-- Schema section itself is correct for V1: `site_ids (List of Number)` at `docs/resources/site_resource.md:39`.
-- Example omits `tcp_port_range_string`, `udp_port_range_string`, `disable_icmp` (`:15-28`).
+- FIXED: the example now uses the V1 form `site_ids = [pangolin_site.example.id]` at `docs/resources/site_resource.md:18` (mirrored in `examples/resources/pangolin_site_resource/resource.tf:3`); the stale `site_id = 123` is gone.
+- Schema section is correct for V1: `site_ids (List of Number)` at `docs/resources/site_resource.md:41`.
+- Example omits `tcp_port_range_string`, `udp_port_range_string`, `disable_icmp` (`:15-30`).
 - Generated docs drop every validator, default, and plan modifier (same tfplugindocs limitation as elsewhere in this provider).
+
+## API drift (`tests/env/config/openapi.yaml`)
+
+- Create `PUT /org/{orgId}/site-resource` body spans `:11545-11672` and ends `additionalProperties: false` at `:11672`; its properties carry no top-level `enabled` (only nested inside `aiProviders` at `:11655`), so sending `enabled` yields `API error (400): ... Unrecognized key: "enabled"`. The client's `SiteResourceCreate` projection (`internal/client/site_resource.go:34-46`) avoids it.
+- Update `POST /site-resource/{siteResourceId}` (path `:11872`) DOES accept `enabled` at `openapi.yaml:12017`, so the asymmetry is create-only.

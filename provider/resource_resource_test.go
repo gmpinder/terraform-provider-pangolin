@@ -18,11 +18,11 @@ func TestAccResource_BasicHTTP(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
+				// Create and Read testing
 				Config: testAccResourceConfigBasic(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-http-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "protocol", "tcp"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "http", "true"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "http"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-http"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
 					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
@@ -31,6 +31,7 @@ func TestAccResource_BasicHTTP(t *testing.T) {
 				),
 			},
 			{
+				// Update and Read testing
 				Config: testAccResourceConfigUpdated(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-http-resource-updated"),
@@ -54,22 +55,55 @@ func TestAccResource_TCPNonHTTP(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
+				// Create and Read testing
 				Config: testAccResourceConfigTCPNonHTTP(8080),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-tcp-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "protocol", "tcp"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "http", "false"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "tcp"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_port", "8080"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_protocol", "false"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
 				),
 			},
 			{
+				// Update and Read testing
 				Config: testAccResourceConfigTCPNonHTTPUpdated(9090),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_port", "9090"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_protocol", "true"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_protocol_version", "2"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccResource_UDPNonHTTP(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create and Read testing
+				Config: testAccResourceConfigUDPNonHTTP(8081),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-udp-resource"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "udp"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_port", "8081"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_protocol", "false"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
+				),
+			},
+			{
+				// Update and Read testing
+				Config: testAccResourceConfigUDPNonHTTPUpdated(9091),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "udp"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_port", "9091"),
 				),
 			},
 		},
@@ -86,6 +120,7 @@ func TestAccResource_WithEmailWhitelist(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
+				// Create and Read testing
 				Config: testAccResourceConfigWithEmailWhitelist(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "email_whitelist_enabled", "true"),
@@ -95,6 +130,7 @@ func TestAccResource_WithEmailWhitelist(t *testing.T) {
 				),
 			},
 			{
+				// Update and Read testing
 				Config: testAccResourceConfigWithEmailWhitelistUpdated(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "email_whitelist.#", "1"),
@@ -115,16 +151,20 @@ func TestAccResource_WithRoles(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
+				// Create and Read testing
 				Config: testAccResourceConfigWithRoles(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "sso", "true"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-roles-resource"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "roles.#", "1"),
 				),
 			},
 			{
+				// Update and Read testing
 				Config: testAccResourceConfigWithRolesUpdated(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "sso", "true"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-roles-resource-updated"),
 					resource.TestCheckResourceAttr("pangolin_resource.test", "roles.#", "0"),
 				),
 			},
@@ -142,6 +182,7 @@ func TestAccResource_WithHeaders(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
+				// Create and Read testing
 				Config: testAccResourceConfigWithHeaders(),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_resource.test", "headers.#", "2"),
@@ -149,6 +190,110 @@ func TestAccResource_WithHeaders(t *testing.T) {
 						"name":  "X-Custom-Header",
 						"value": "custom-value",
 					}),
+				),
+			},
+		},
+	})
+}
+
+func TestAccResource_SSH(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create and Read testing
+				Config: testAccResourceConfigSSH(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-ssh-resource"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "ssh"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-ssh"),
+					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
+					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccResource_RDP(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create and Read testing
+				Config: testAccResourceConfigRDP(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-rdp-resource"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "rdp"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-rdp"),
+					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
+					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccResource_VNC(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create and Read testing
+				Config: testAccResourceConfigVNC(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-vnc-resource"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "vnc"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-vnc"),
+					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
+					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
+				),
+			},
+		},
+	})
+}
+
+func TestAccResource_Inference(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create and Read testing
+				Config: testAccResourceConfigInference(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-inference-resource"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "inference"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-inference"),
+					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
+					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
+					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
 				),
 			},
 		},
@@ -165,8 +310,7 @@ provider "pangolin" {
 resource "pangolin_resource" "test" {
     org_id    = %[3]q
     name      = "test-http-resource"
-    protocol  = "tcp"
-    http      = true
+    mode      = "http"
     subdomain = "test-http"
     domain_id = "local"
 }
@@ -183,8 +327,7 @@ provider "pangolin" {
 resource "pangolin_resource" "test" {
     org_id              = %[3]q
     name                = "test-http-resource-updated"
-    protocol            = "tcp"
-    http                = true
+    mode                = "http"
     subdomain           = "test-http-updated"
     domain_id           = "local"
     ssl                 = true
@@ -206,8 +349,7 @@ provider "pangolin" {
 resource "pangolin_resource" "test" {
     org_id            = %[3]q
     name              = "test-tcp-resource"
-    protocol          = "tcp"
-    http              = false
+    mode              = "tcp"
     proxy_port        = %[4]d
     enabled           = true
 }
@@ -224,12 +366,45 @@ provider "pangolin" {
 resource "pangolin_resource" "test" {
     org_id                    = %[3]q
     name                      = "test-tcp-resource"
-    protocol                  = "tcp"
-    http                      = false
+    mode                      = "tcp"
     proxy_port                = %[4]d
     proxy_protocol            = true
     proxy_protocol_version    = 2
     enabled                   = true
+}
+`, testURL, testToken, testOrgID, port)
+}
+
+func testAccResourceConfigUDPNonHTTP(port int) string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id     = %[3]q
+    name       = "test-udp-resource"
+    mode       = "udp"
+    proxy_port = %[4]d
+    enabled    = true
+}
+`, testURL, testToken, testOrgID, port)
+}
+
+func testAccResourceConfigUDPNonHTTPUpdated(port int) string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id     = %[3]q
+    name       = "test-udp-resource"
+    mode       = "udp"
+    proxy_port = %[4]d
+    enabled    = true
 }
 `, testURL, testToken, testOrgID, port)
 }
@@ -244,8 +419,7 @@ provider "pangolin" {
 resource "pangolin_resource" "test" {
     org_id                   = %[3]q
     name                     = "test-email-whitelist-resource"
-    protocol                 = "tcp"
-    http                     = true
+    mode                     = "http"
     subdomain                = "test-email"
     domain_id                = "local"
     email_whitelist_enabled  = true
@@ -265,8 +439,7 @@ provider "pangolin" {
 resource "pangolin_resource" "test" {
     org_id                   = %[3]q
     name                     = "test-email-whitelist-resource"
-    protocol                 = "tcp"
-    http                     = true
+    mode                     = "http"
     subdomain                = "test-email-updated"
     domain_id                = "local"
     email_whitelist_enabled  = true
@@ -286,8 +459,7 @@ provider "pangolin" {
 resource "pangolin_resource" "test" {
     org_id            = %[3]q
     name              = "test-headers-resource"
-    protocol          = "tcp"
-    http              = true
+    mode              = "http"
     subdomain         = "test-headers"
     domain_id         = "local"
     enabled           = true
@@ -296,11 +468,11 @@ resource "pangolin_resource" "test" {
     	{
 	        name  = "X-Custom-Header"
 	        value = "custom-value"
-	    },
+		},
 		{
 	        name  = "X-Another-Header"
 	        value = "another-value"
-	    }
+		}
 	]
 }
 `, testURL, testToken, testOrgID)
@@ -321,10 +493,9 @@ resource "pangolin_role" "test" {
 
 resource "pangolin_resource" "test" {
     org_id                   = %[3]q
-    name                     = "test-email-whitelist-resource"
-    protocol                 = "tcp"
-    http                     = true
-    subdomain                = "test-email-updated"
+    name                     = "test-roles-resource"
+    mode                     = "http"
+    subdomain                = "test-roles"
     domain_id                = "local"
     enabled                  = true
     sso                      = true
@@ -342,13 +513,84 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id                   = %[3]q
-    name                     = "test-email-whitelist-resource"
-    protocol                 = "tcp"
-    http                     = true
-    subdomain                = "test-email-updated"
+    name                     = "test-roles-resource-updated"
+    mode                     = "http"
+    subdomain                = "test-roles"
     domain_id                = "local"
     enabled                  = true
     sso                      = true
+}
+`, testURL, testToken, testOrgID)
+}
+
+func testAccResourceConfigSSH() string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id    = %[3]q
+    name      = "test-ssh-resource"
+    mode      = "ssh"
+    subdomain = "test-ssh"
+    domain_id = "local"
+    enabled   = true
+}
+`, testURL, testToken, testOrgID)
+}
+
+func testAccResourceConfigRDP() string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id    = %[3]q
+    name      = "test-rdp-resource"
+    mode      = "rdp"
+    subdomain = "test-rdp"
+    domain_id = "local"
+    enabled   = true
+}
+`, testURL, testToken, testOrgID)
+}
+
+func testAccResourceConfigVNC() string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id    = %[3]q
+    name      = "test-vnc-resource"
+    mode      = "vnc"
+    subdomain = "test-vnc"
+    domain_id = "local"
+    enabled   = true
+}
+`, testURL, testToken, testOrgID)
+}
+
+func testAccResourceConfigInference() string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id    = %[3]q
+    name      = "test-inference-resource"
+    mode      = "inference"
+    subdomain = "test-inference"
+    domain_id = "local"
+    enabled   = true
 }
 `, testURL, testToken, testOrgID)
 }

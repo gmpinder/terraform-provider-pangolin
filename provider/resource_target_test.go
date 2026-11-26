@@ -46,8 +46,7 @@ provider "pangolin" {
 resource "pangolin_resource" "test" {
 	org_id    = %[3]q
 	name      = "target-test-app"
-	protocol  = "tcp"
-	http      = true
+	mode      = "http"
 	subdomain = "target-test"
 	domain_id = "local"
 }

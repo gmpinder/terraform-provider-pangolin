@@ -27,6 +27,14 @@ The provider uses Bearer Token authentication as required by the Pangolin Integr
 | >= v1.18.0           | >= 2.0.0          |
 | >= v1.16.1, < 1.18.0 | >= 1.0.0, < 2.0.0 |
 
+Provider 2.x speaks the current Integration API shape. `pangolin_resource` now
+takes a single required `mode` attribute (`http`, `ssh`, `rdp`, `vnc`, `tcp`,
+`udp`, `inference`) and no longer accepts the deprecated `http` / `protocol`
+pair, which Pangolin marks `deprecated: true` and stopped returning. Existing
+**state** written by earlier provider releases is migrated automatically on the
+next plan; existing **configs** are not, so a config that sets `http` or
+`protocol` must be rewritten to `mode` when you upgrade.
+
 ## Building The Provider
 
 To compile the provider locally, run:

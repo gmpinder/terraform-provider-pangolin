@@ -14,8 +14,7 @@ resource "pangolin_target" "example" {
 resource "pangolin_resource" "example" {
   org_id    = "your-org-id"
   name      = "Example App Resource"
-  protocol  = "tcp"
-  http      = true
+  mode      = "http"
   subdomain = "example-app"
   domain_id = "your-domain-id"
 }

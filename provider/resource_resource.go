@@ -30,6 +30,7 @@ import (
 
 var _ resource.Resource = &resourceResource{}
 var _ resource.ResourceWithImportState = &resourceResource{}
+var _ resource.ResourceWithUpgradeState = &resourceResource{}
 
 func NewResourceResource() resource.Resource {
 	return &resourceResource{}
@@ -43,8 +44,7 @@ type resourceResourceModel struct {
 	ID                    types.Int64  `tfsdk:"id"`
 	OrgID                 types.String `tfsdk:"org_id"`
 	Name                  types.String `tfsdk:"name"`
-	Protocol              types.String `tfsdk:"protocol"`
-	Http                  types.Bool   `tfsdk:"http"`
+	Mode                  types.String `tfsdk:"mode"`
 	Subdomain             types.String `tfsdk:"subdomain"`
 	DomainID              types.String `tfsdk:"domain_id"`
 	EmailWhitelistEnabled types.Bool   `tfsdk:"email_whitelist_enabled"`
@@ -72,32 +72,331 @@ type resourceHeader struct {
 	Value types.String `tfsdk:"value"`
 }
 
+var proxyExpressions = path.Expressions{
+	path.MatchRoot("proxy_port"),
+	path.MatchRoot("proxy_protocol"),
+	path.MatchRoot("proxy_protocol_version"),
+}
+var httpExpressions = path.Expressions{
+	path.MatchRoot("domain_id"),
+	path.MatchRoot("subdomain"),
+	path.MatchRoot("sticky_session"),
+	path.MatchRoot("post_auth_path"),
+	path.MatchRoot("sso"),
+	path.MatchRoot("tls_server_name"),
+	path.MatchRoot("headers"),
+	path.MatchRoot("host_header"),
+	path.MatchRoot("email_whitelist_enabled"),
+	path.MatchRoot("block_access"),
+	path.MatchRoot("email_whitelist"),
+	path.MatchRoot("users"),
+	path.MatchRoot("roles"),
+}
+
 func (r *resourceResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_resource"
 }
 
+var resourceSchemaV0 = schema.Schema{
+	Version:             0,
+	MarkdownDescription: "Manages an app-style resource (HTTP/TCP/UDP).",
+	Attributes: map[string]schema.Attribute{
+		"id": schema.Int64Attribute{
+			Computed:            true,
+			MarkdownDescription: "The ID of the resource.",
+			PlanModifiers: []planmodifier.Int64{
+				int64planmodifier.UseStateForUnknown(),
+			},
+		},
+		"org_id": schema.StringAttribute{
+			Required:            true,
+			MarkdownDescription: "The ID of the organization.",
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.RequiresReplace(),
+			},
+		},
+		"name": schema.StringAttribute{
+			Required:            true,
+			MarkdownDescription: "The name of the resource.",
+			Validators: []validator.String{
+				stringvalidator.LengthBetween(1, 255),
+			},
+		},
+		"nice_id": schema.StringAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "The unique, human-readable ID of the resource.",
+			Validators: []validator.String{
+				stringvalidator.LengthBetween(1, 255),
+				stringvalidator.RegexMatches(
+					regexp.MustCompile("^[a-zA-Z0-9-]+$"),
+					"String must consist of lower and uppercase letters, numbers, and the '-' character.",
+				),
+			},
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"protocol": schema.StringAttribute{
+			Required:            true,
+			MarkdownDescription: "The protocol of the resource (tcp or udp).",
+			Validators: []validator.String{
+				stringvalidator.OneOf("tcp", "udp"),
+			},
+			PlanModifiers: []planmodifier.String{
+				stringplanmodifier.RequiresReplace(),
+			},
+		},
+		"enabled": schema.BoolAttribute{
+			Optional:            true,
+			Computed:            true,
+			Default:             booldefault.StaticBool(true),
+			MarkdownDescription: "Enable the resource.",
+		},
+		"http": schema.BoolAttribute{
+			Required:            true,
+			MarkdownDescription: "Whether the resource is an HTTP resource.",
+			PlanModifiers: []planmodifier.Bool{
+				boolplanmodifier.RequiresReplace(),
+			},
+		},
+		"subdomain": schema.StringAttribute{
+			Optional:            true,
+			MarkdownDescription: "The subdomain for the resource. Requires `http` to be true.",
+			Validators: []validator.String{
+				stringvalidator.RegexMatches(
+					regexp.MustCompile(`^([a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$`),
+					"Must be a valid subdomain",
+				),
+				stringvalidator.ConflictsWith(proxyExpressions...),
+			},
+		},
+		"domain_id": schema.StringAttribute{
+			Optional:            true,
+			MarkdownDescription: "The ID of the domain. Requires `http` to be true.",
+			Validators: []validator.String{
+				stringvalidator.ConflictsWith(proxyExpressions...),
+			},
+		},
+		"sticky_session": schema.BoolAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "Whether or not to enable sticky sessions. Requires `http` to be true.",
+			Validators: []validator.Bool{
+				boolvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.Bool{
+				boolplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"post_auth_path": schema.StringAttribute{
+			Optional:            true,
+			MarkdownDescription: "The HTTP path of the resource to shared. Requires `http` to be true.",
+			Validators: []validator.String{
+				stringvalidator.ConflictsWith(proxyExpressions...),
+			},
+		},
+		"ssl": schema.BoolAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "Enable SSL for the resource.",
+			Validators: []validator.Bool{
+				boolvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.Bool{
+				boolplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"block_access": schema.BoolAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "Block access to the resource.",
+			Validators: []validator.Bool{
+				boolvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.Bool{
+				boolplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"sso": schema.BoolAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "Allow Pangolin SSO auth.",
+			Validators: []validator.Bool{
+				boolvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.Bool{
+				boolplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"tls_server_name": schema.StringAttribute{
+			Optional:            true,
+			MarkdownDescription: "The hostname expected by the SSL endpoint",
+			Validators: []validator.String{
+				stringvalidator.AlsoRequires(path.Expressions{
+					path.MatchRoot("ssl"),
+				}...),
+				stringvalidator.ConflictsWith(proxyExpressions...),
+			},
+		},
+		"host_header": schema.StringAttribute{
+			Optional:            true,
+			MarkdownDescription: "Set a custom host header to set for requests.",
+			Validators: []validator.String{
+				stringvalidator.ConflictsWith(proxyExpressions...),
+			},
+		},
+		"headers": schema.ListNestedAttribute{
+			NestedObject: schema.NestedAttributeObject{
+				Attributes: map[string]schema.Attribute{
+					"name": schema.StringAttribute{
+						Required:            true,
+						MarkdownDescription: "Header name.",
+					},
+					"value": schema.StringAttribute{
+						Required:            true,
+						MarkdownDescription: "Header value.",
+					},
+				},
+			},
+			Optional:            true,
+			MarkdownDescription: "List of headers to set when forwarding requests.",
+			Validators: []validator.List{
+				listvalidator.ConflictsWith(proxyExpressions...),
+			},
+		},
+		"email_whitelist_enabled": schema.BoolAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "Allow whitelisting access based on email address. Requires SMTP to be setup.",
+			Validators: []validator.Bool{
+				boolvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.Bool{
+				boolplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"email_whitelist": schema.ListAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "The list of email addresses to add to the whitelist.",
+			Default:             listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
+			ElementType:         types.StringType,
+			Validators: []validator.List{
+				listvalidator.AlsoRequires(path.MatchRoot("email_whitelist_enabled")),
+				listvalidator.UniqueValues(),
+				listvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.List{
+				listplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"apply_rules": schema.BoolAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "Apply block list rules.",
+			Validators: []validator.Bool{
+				boolvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.Bool{
+				boolplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"users": schema.ListAttribute{
+			Optional:            true,
+			Computed:            true,
+			ElementType:         types.StringType,
+			Default:             listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
+			MarkdownDescription: "A list of user IDs to give access to the resource.",
+			Validators: []validator.List{
+				listvalidator.AlsoRequires(path.MatchRoot("sso")),
+				listvalidator.UniqueValues(),
+				listvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.List{
+				listplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"roles": schema.ListAttribute{
+			Optional:            true,
+			Computed:            true,
+			ElementType:         types.Int64Type,
+			Default:             listdefault.StaticValue(types.ListValueMust(types.Int64Type, []attr.Value{})),
+			MarkdownDescription: "A list of role IDs to give access to the resource.",
+			Validators: []validator.List{
+				listvalidator.AlsoRequires(path.MatchRoot("sso")),
+				listvalidator.UniqueValues(),
+				listvalidator.ConflictsWith(proxyExpressions...),
+			},
+			PlanModifiers: []planmodifier.List{
+				listplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"proxy_port": schema.Int32Attribute{
+			Optional:            true,
+			MarkdownDescription: "The port to proxy if `http` is false",
+			Validators: []validator.Int32{
+				int32validator.Between(1, 65535),
+				int32validator.ConflictsWith(httpExpressions...),
+			},
+		},
+		"proxy_protocol": schema.BoolAttribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "Enable the proxy protocol.",
+			Validators: []validator.Bool{
+				boolvalidator.ConflictsWith(httpExpressions...),
+			},
+			PlanModifiers: []planmodifier.Bool{
+				boolplanmodifier.UseStateForUnknown(),
+			},
+		},
+		"proxy_protocol_version": schema.Int32Attribute{
+			Optional:            true,
+			Computed:            true,
+			MarkdownDescription: "Version 1 is text-based and widely supported. Version 2 is binary and more efficient but less compatible. Make sure servers transport is added to dynamic config.",
+			Validators: []validator.Int32{
+				int32validator.OneOf(1, 2),
+				int32validator.ConflictsWith(httpExpressions...),
+			},
+			PlanModifiers: []planmodifier.Int32{
+				int32planmodifier.UseNonNullStateForUnknown(),
+			},
+		},
+	},
+}
+
+type resourceResourceModelV0 struct {
+	ID                    types.Int64  `tfsdk:"id"`
+	OrgID                 types.String `tfsdk:"org_id"`
+	Name                  types.String `tfsdk:"name"`
+	Protocol              types.String `tfsdk:"protocol"`
+	Http                  types.Bool   `tfsdk:"http"`
+	Subdomain             types.String `tfsdk:"subdomain"`
+	DomainID              types.String `tfsdk:"domain_id"`
+	EmailWhitelistEnabled types.Bool   `tfsdk:"email_whitelist_enabled"`
+	ApplyRules            types.Bool   `tfsdk:"apply_rules"`
+	NiceId                types.String `tfsdk:"nice_id"`
+	Ssl                   types.Bool   `tfsdk:"ssl"`
+	BlockAccess           types.Bool   `tfsdk:"block_access"`
+	Sso                   types.Bool   `tfsdk:"sso"`
+	ProxyPort             types.Int32  `tfsdk:"proxy_port"`
+	Enabled               types.Bool   `tfsdk:"enabled"`
+	StickySession         types.Bool   `tfsdk:"sticky_session"`
+	TlsServerName         types.String `tfsdk:"tls_server_name"`
+	SetHostHeader         types.String `tfsdk:"host_header"`
+	Headers               types.List   `tfsdk:"headers"`
+	ProxyProtocol         types.Bool   `tfsdk:"proxy_protocol"`
+	ProxyProtocolVersion  types.Int32  `tfsdk:"proxy_protocol_version"`
+	PostAuthPath          types.String `tfsdk:"post_auth_path"`
+	EmailWhiteList        types.List   `tfsdk:"email_whitelist"`
+	Roles                 types.List   `tfsdk:"roles"`
+	Users                 types.List   `tfsdk:"users"`
+}
+
 func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	proxyExpressions := path.Expressions{
-		path.MatchRoot("proxy_port"),
-		path.MatchRoot("proxy_protocol"),
-		path.MatchRoot("proxy_protocol_version"),
-	}
-	httpExpressions := path.Expressions{
-		path.MatchRoot("domain_id"),
-		path.MatchRoot("subdomain"),
-		path.MatchRoot("sticky_session"),
-		path.MatchRoot("post_auth_path"),
-		path.MatchRoot("sso"),
-		path.MatchRoot("tls_server_name"),
-		path.MatchRoot("headers"),
-		path.MatchRoot("host_header"),
-		path.MatchRoot("email_whitelist_enabled"),
-		path.MatchRoot("block_access"),
-		path.MatchRoot("email_whitelist"),
-		path.MatchRoot("users"),
-		path.MatchRoot("roles"),
-	}
 	resp.Schema = schema.Schema{
+		Version:             1,
 		MarkdownDescription: "Manages an app-style resource (HTTP/TCP/UDP).",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.Int64Attribute{
@@ -136,11 +435,11 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"protocol": schema.StringAttribute{
+			"mode": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "The protocol of the resource (tcp or udp).",
+				MarkdownDescription: "The mode of the resource. One of `http`, `ssh`, `rdp`, `vnc`, `tcp`, `udp`, or `inference`. Changing the mode recreates the resource.",
 				Validators: []validator.String{
-					stringvalidator.OneOf("tcp", "udp"),
+					stringvalidator.OneOf("http", "ssh", "rdp", "vnc", "tcp", "udp", "inference"),
 				},
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
@@ -152,29 +451,20 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Default:             booldefault.StaticBool(true),
 				MarkdownDescription: "Enable the resource.",
 			},
-			"http": schema.BoolAttribute{
-				Required:            true,
-				MarkdownDescription: "Whether the resource is an HTTP resource.",
-				PlanModifiers: []planmodifier.Bool{
-					boolplanmodifier.RequiresReplace(),
-				},
-			},
-
-			// `http` true
 			"subdomain": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The subdomain for the resource. Requires `http` to be true.",
+				MarkdownDescription: "The subdomain for the resource. Requires `mode` to be an HTTP mode.",
 				Validators: []validator.String{
 					stringvalidator.RegexMatches(
 						regexp.MustCompile(`^([a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$`),
 						"Must be a valid subdomain",
 					),
-					stringvalidator.ConflictsWith(),
+					stringvalidator.ConflictsWith(proxyExpressions...),
 				},
 			},
 			"domain_id": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The ID of the domain. Requires `http` to be true.",
+				MarkdownDescription: "The ID of the domain. Requires `mode` to be an HTTP mode.",
 				Validators: []validator.String{
 					stringvalidator.ConflictsWith(proxyExpressions...),
 				},
@@ -182,7 +472,7 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"sticky_session": schema.BoolAttribute{
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "Whether or not to enable sticky sessions. Requires `http` to be true.",
+				MarkdownDescription: "Whether or not to enable sticky sessions. Requires `mode` to be an HTTP mode.",
 				Validators: []validator.Bool{
 					boolvalidator.ConflictsWith(proxyExpressions...),
 				},
@@ -192,7 +482,7 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			},
 			"post_auth_path": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The HTTP path of the resource to shared. Requires `http` to be true.",
+				MarkdownDescription: "The HTTP path of the resource to shared. Requires `mode` to be an HTTP mode.",
 				Validators: []validator.String{
 					stringvalidator.ConflictsWith(proxyExpressions...),
 				},
@@ -333,14 +623,12 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					listplanmodifier.UseStateForUnknown(),
 				},
 			},
-
-			// `http` false
 			"proxy_port": schema.Int32Attribute{
 				Optional:            true,
-				MarkdownDescription: "The port to proxy if `http` is false",
+				MarkdownDescription: "The port to proxy if `mode` is `tcp` or `udp`",
 				Validators: []validator.Int32{
 					int32validator.Between(1, 65535),
-					int32validator.ConflictsWith(),
+					int32validator.ConflictsWith(httpExpressions...),
 				},
 			},
 			"proxy_protocol": schema.BoolAttribute{
@@ -374,6 +662,7 @@ func (r *resourceResource) Configure(_ context.Context, req resource.ConfigureRe
 	if req.ProviderData == nil {
 		return
 	}
+
 	c, ok := req.ProviderData.(*client.Client)
 	if !ok {
 		resp.Diagnostics.AddError("Unexpected Resource Configure Type", fmt.Sprintf("Expected *client.Client, got: %T", req.ProviderData))
@@ -412,12 +701,11 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 	}
 
 	createResource := &client.Resource{
-		Name:     data.Name.ValueStringPointer(),
-		Protocol: data.Protocol.ValueStringPointer(),
-		Http:     data.Http.ValueBoolPointer(),
+		Name: data.Name.ValueStringPointer(),
+		Mode: data.Mode.ValueStringPointer(),
 	}
 
-	if *createResource.Http {
+	if !rawMode(data.Mode.ValueString()) {
 		createResource.DomainID = data.DomainID.ValueStringPointer()
 		createResource.Subdomain = data.Subdomain.ValueStringPointer()
 		createResource.StickySession = data.StickySession.ValueBoolPointer()
@@ -472,7 +760,7 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 		Enabled: data.Enabled.ValueBoolPointer(),
 		NiceID:  data.NiceId.ValueStringPointer(),
 	}
-	if *created.Http {
+	if !rawMode(data.Mode.ValueString()) {
 		updateResource.EmailWhitelistEnabled = data.EmailWhitelistEnabled.ValueBoolPointer()
 		updateResource.ApplyRules = data.ApplyRules.ValueBoolPointer()
 		updateResource.Ssl = data.Ssl.ValueBoolPointer()
@@ -547,17 +835,23 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
+// rawMode reports whether mode is one of the raw proxy modes (tcp or udp),
+// which use proxy_port instead of the HTTP-side attributes.
+func rawMode(mode string) bool {
+	return mode == "tcp" || mode == "udp"
+}
+
 func checkConflicts(data resourceResourceModel, diags *diag.Diagnostics) {
-	if data.Http.ValueBool() && data.DomainID.IsNull() {
-		diags.AddError("`domain_id` is null", "`domain_id` must not be null if `http` is true.")
+	if !rawMode(data.Mode.ValueString()) && data.DomainID.IsNull() {
+		diags.AddError("`domain_id` is null", "`domain_id` must not be null if `mode` is not `tcp` or `udp`.")
 	}
 
-	if !data.Http.ValueBool() && data.ProxyPort.IsNull() {
-		diags.AddError("`proxy_port` is null", "`proxy_port` must not be null if `http` is false.")
+	if rawMode(data.Mode.ValueString()) && data.ProxyPort.IsNull() {
+		diags.AddError("`proxy_port` is null", "`proxy_port` must not be null if `mode` is `tcp` or `udp`.")
 	}
 
-	if !data.Http.ValueBool() && data.EmailWhitelistEnabled.ValueBool() {
-		diags.AddError("`http` is `false`", "`http` must be `true` if `email_whitelist_enabled` is `true`")
+	if rawMode(data.Mode.ValueString()) && data.EmailWhitelistEnabled.ValueBool() {
+		diags.AddError("`mode` is a raw proxy mode", "`mode` must not be `tcp` or `udp` if `email_whitelist_enabled` is `true`")
 	}
 
 	if !data.EmailWhitelistEnabled.ValueBool() && len(data.EmailWhiteList.Elements()) > 0 {
@@ -572,12 +866,12 @@ func checkConflicts(data resourceResourceModel, diags *diag.Diagnostics) {
 		diags.AddError("`sso` is `false`", "`sso` must be `true` to set `users`")
 	}
 
-	if !data.Http.ValueBool() && len(data.Roles.Elements()) > 0 {
-		diags.AddError("`http` is `false`", "`http` must be `true` to set `roles`")
+	if rawMode(data.Mode.ValueString()) && len(data.Roles.Elements()) > 0 {
+		diags.AddError("`mode` is a raw proxy mode", "`mode` must not be `tcp` or `udp` to set `roles`")
 	}
 
-	if !data.Http.ValueBool() && len(data.Users.Elements()) > 0 {
-		diags.AddError("`http` is `false`", "`http` must be `true` to set `users`")
+	if rawMode(data.Mode.ValueString()) && len(data.Users.Elements()) > 0 {
+		diags.AddError("`mode` is a raw proxy mode", "`mode` must not be `tcp` or `udp` to set `users`")
 	}
 }
 
@@ -602,7 +896,7 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 	data.Name = types.StringPointerValue(res.Name)
 	data.NiceId = types.StringPointerValue(res.NiceID)
 	data.PostAuthPath = types.StringPointerValue(res.PostAuthPath)
-	data.Protocol = types.StringPointerValue(res.Protocol)
+	data.Mode = types.StringPointerValue(res.Mode)
 	data.ID = types.Int64PointerValue(res.ID)
 	data.OrgID = types.StringPointerValue(res.OrgID)
 	data.ProxyPort = types.Int32PointerValue(res.ProxyPort)
@@ -706,7 +1000,7 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		Enabled: data.Enabled.ValueBoolPointer(),
 	}
 
-	if data.Http.ValueBool() {
+	if !rawMode(data.Mode.ValueString()) {
 		res.Subdomain = data.Subdomain.ValueStringPointer()
 		res.DomainID = data.DomainID.ValueStringPointer()
 		res.EmailWhitelistEnabled = data.EmailWhitelistEnabled.ValueBoolPointer()
@@ -803,4 +1097,65 @@ func (r *resourceResource) ImportState(ctx context.Context, req resource.ImportS
 	}
 
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), resID)...)
+}
+
+func (r *resourceResource) UpgradeState(ctx context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: {
+			PriorSchema: &resourceSchemaV0,
+			StateUpgrader: func(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+				var priorStateData resourceResourceModelV0
+
+				resp.Diagnostics.Append(req.State.Get(ctx, &priorStateData)...)
+
+				if resp.Diagnostics.HasError() {
+					return
+				}
+
+				var mode string
+				if priorStateData.Http.ValueBool() {
+					mode = "http"
+				} else if priorStateData.Protocol.ValueString() == "tcp" {
+					mode = "tcp"
+				} else if priorStateData.Protocol.ValueString() == "udp" {
+					mode = "udp"
+				} else {
+					resp.Diagnostics.AddError(
+						"Unable to upgrade resource state",
+						"Legacy `http`/`protocol` state does not map to a `mode` (expected `http` true, or `http` false with `protocol` tcp or udp).",
+					)
+					return
+				}
+
+				upgradedStateData := resourceResourceModel{
+					ID:                    priorStateData.ID,
+					OrgID:                 priorStateData.OrgID,
+					Name:                  priorStateData.Name,
+					Mode:                  types.StringValue(mode),
+					Subdomain:             priorStateData.Subdomain,
+					DomainID:              priorStateData.DomainID,
+					EmailWhitelistEnabled: priorStateData.EmailWhitelistEnabled,
+					ApplyRules:            priorStateData.ApplyRules,
+					NiceId:                priorStateData.NiceId,
+					Ssl:                   priorStateData.Ssl,
+					BlockAccess:           priorStateData.BlockAccess,
+					Sso:                   priorStateData.Sso,
+					ProxyPort:             priorStateData.ProxyPort,
+					Enabled:               priorStateData.Enabled,
+					StickySession:         priorStateData.StickySession,
+					TlsServerName:         priorStateData.TlsServerName,
+					SetHostHeader:         priorStateData.SetHostHeader,
+					Headers:               priorStateData.Headers,
+					ProxyProtocol:         priorStateData.ProxyProtocol,
+					ProxyProtocolVersion:  priorStateData.ProxyProtocolVersion,
+					PostAuthPath:          priorStateData.PostAuthPath,
+					EmailWhiteList:        priorStateData.EmailWhiteList,
+					Roles:                 priorStateData.Roles,
+					Users:                 priorStateData.Users,
+				}
+
+				resp.Diagnostics.Append(resp.State.Set(ctx, upgradedStateData)...)
+			},
+		},
+	}
 }

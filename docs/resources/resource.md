@@ -16,9 +16,68 @@ Manages an app-style resource (HTTP/TCP/UDP).
 resource "pangolin_resource" "example" {
   org_id    = "your-org-id"
   name      = "Example App Resource"
-  protocol  = "tcp"
-  http      = true
+  mode      = "http"
   subdomain = "example-app"
+  domain_id = "your-domain-id"
+}
+```
+
+```terraform
+resource "pangolin_resource" "example" {
+  org_id    = "your-org-id"
+  name      = "Example Inference Resource"
+  mode      = "inference"
+  subdomain = "example-inference"
+  domain_id = "your-domain-id"
+}
+```
+
+```terraform
+resource "pangolin_resource" "example" {
+  org_id                 = "your-org-id"
+  name                   = "Example Raw TCP Resource"
+  mode                   = "tcp"
+  proxy_port             = 9999
+  proxy_protocol         = true
+  proxy_protocol_version = 2
+}
+```
+
+```terraform
+resource "pangolin_resource" "example" {
+  org_id    = "your-org-id"
+  name      = "Example RDP Resource"
+  mode      = "rdp"
+  subdomain = "example-rdp"
+  domain_id = "your-domain-id"
+}
+```
+
+```terraform
+resource "pangolin_resource" "example" {
+  org_id    = "your-org-id"
+  name      = "Example SSH Resource"
+  mode      = "ssh"
+  subdomain = "example-ssh"
+  domain_id = "your-domain-id"
+}
+```
+
+```terraform
+resource "pangolin_resource" "example" {
+  org_id     = "your-org-id"
+  name       = "Example Raw UDP Resource"
+  mode       = "udp"
+  proxy_port = 9998
+}
+```
+
+```terraform
+resource "pangolin_resource" "example" {
+  org_id    = "your-org-id"
+  name      = "Example VNC Resource"
+  mode      = "vnc"
+  subdomain = "example-vnc"
   domain_id = "your-domain-id"
 }
 ```
@@ -28,31 +87,30 @@ resource "pangolin_resource" "example" {
 
 ### Required
 
-- `http` (Boolean) Whether the resource is an HTTP resource.
+- `mode` (String) The mode of the resource. One of `http`, `ssh`, `rdp`, `vnc`, `tcp`, `udp`, or `inference`. Changing the mode recreates the resource.
 - `name` (String) The name of the resource.
 - `org_id` (String) The ID of the organization.
-- `protocol` (String) The protocol of the resource (tcp or udp).
 
 ### Optional
 
 - `apply_rules` (Boolean) Apply block list rules.
 - `block_access` (Boolean) Block access to the resource.
-- `domain_id` (String) The ID of the domain. Requires `http` to be true.
+- `domain_id` (String) The ID of the domain. Requires `mode` to be an HTTP mode.
 - `email_whitelist` (List of String) The list of email addresses to add to the whitelist.
 - `email_whitelist_enabled` (Boolean) Allow whitelisting access based on email address. Requires SMTP to be setup.
 - `enabled` (Boolean) Enable the resource.
 - `headers` (Attributes List) List of headers to set when forwarding requests. (see [below for nested schema](#nestedatt--headers))
 - `host_header` (String) Set a custom host header to set for requests.
 - `nice_id` (String) The unique, human-readable ID of the resource.
-- `post_auth_path` (String) The HTTP path of the resource to shared. Requires `http` to be true.
-- `proxy_port` (Number) The port to proxy if `http` is false
+- `post_auth_path` (String) The HTTP path of the resource to shared. Requires `mode` to be an HTTP mode.
+- `proxy_port` (Number) The port to proxy if `mode` is `tcp` or `udp`
 - `proxy_protocol` (Boolean) Enable the proxy protocol.
 - `proxy_protocol_version` (Number) Version 1 is text-based and widely supported. Version 2 is binary and more efficient but less compatible. Make sure servers transport is added to dynamic config.
 - `roles` (List of Number) A list of role IDs to give access to the resource.
 - `ssl` (Boolean) Enable SSL for the resource.
 - `sso` (Boolean) Allow Pangolin SSO auth.
-- `sticky_session` (Boolean) Whether or not to enable sticky sessions. Requires `http` to be true.
-- `subdomain` (String) The subdomain for the resource. Requires `http` to be true.
+- `sticky_session` (Boolean) Whether or not to enable sticky sessions. Requires `mode` to be an HTTP mode.
+- `subdomain` (String) The subdomain for the resource. Requires `mode` to be an HTTP mode.
 - `tls_server_name` (String) The hostname expected by the SSL endpoint
 - `users` (List of String) A list of user IDs to give access to the resource.
 
