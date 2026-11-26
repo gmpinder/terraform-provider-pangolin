@@ -16460,7 +16460,7 @@ paths:
           in: query
         - schema:
             type: string
-            default: '2026-11-26T02:28:32.651Z'
+            default: '2026-11-26T19:30:10.296Z'
           required: false
           name: timeEnd
           in: query

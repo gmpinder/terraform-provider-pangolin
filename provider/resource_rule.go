@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
@@ -45,38 +46,39 @@ func (r *ruleResource) Metadata(_ context.Context, req resource.MetadataRequest,
 
 func (r *ruleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a rule for a resource.",
+		MarkdownDescription: "Manages a rule for a resource. Rules are imported with the identifier `resource_id/rule_id`: the parent `pangolin_resource` id, a slash, then the rule's own id.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.Int64Attribute{
-				Computed: true,
+				Computed:            true,
+				MarkdownDescription: "The rule's identifier assigned by Pangolin. It is unique within its parent resource.",
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.UseStateForUnknown(),
 				},
 			},
 			"resource_id": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "The ID of the resource this target belongs to.",
+				MarkdownDescription: "The ID of the parent `pangolin_resource` this rule belongs to. Changing this value recreates the rule.",
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.RequiresReplace(),
 				},
 			},
 			"action": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "The action to perform for the match.",
+				MarkdownDescription: "The action to perform on a match. One of `ACCEPT`, `DROP`, or `PASS`.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("ACCEPT", "DROP", "PASS"),
 				},
 			},
 			"match": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "What category to match on.",
+				MarkdownDescription: "The category to match on. One of `CIDR`, `IP`, `PATH`, `COUNTRY`, `COUNTRY_IS_NOT`, `ASN`, `REGION`, or `METHOD`.",
 				Validators: []validator.String{
-					stringvalidator.OneOf("CIDR", "IP", "PATH", "COUNTRY", "ASN"),
+					stringvalidator.OneOf("CIDR", "IP", "PATH", "COUNTRY", "COUNTRY_IS_NOT", "ASN", "REGION", "METHOD"),
 				},
 			},
 			"value": schema.StringAttribute{
 				Required:            true,
-				MarkdownDescription: "The value to match.",
+				MarkdownDescription: "The value to match, in the format required by `match`: a CIDR for `CIDR`, an IP for `IP`, a URL glob pattern for `PATH`, a country code for `COUNTRY` or `COUNTRY_IS_NOT`, a United Nations region code for `REGION`, an ASN (`AS<n>`, `ALL`, or `AS0`) for `ASN`, or an HTTP method list for `METHOD`.",
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(1),
 				},
@@ -89,9 +91,10 @@ func (r *ruleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				},
 			},
 			"enabled": schema.BoolAttribute{
-				Optional: true,
-				Computed: true,
-				Default:  booldefault.StaticBool(true),
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(true),
+				MarkdownDescription: "Whether the rule is enabled. Defaults to `true`. A disabled rule is stored but not evaluated.",
 			},
 		},
 	}
@@ -130,7 +133,7 @@ func (r *ruleResource) Create(ctx context.Context, req resource.CreateRequest, r
 
 	createdRule, err := r.client.CreateRule(data.ResourceID.ValueInt64(), rule)
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to create rule", err.Error())
+		resp.Diagnostics.AddError("Error creating rule", err.Error())
 		return
 	}
 
@@ -148,7 +151,7 @@ func (r *ruleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 	rule, err := r.client.GetRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to get rule", err.Error())
+		resp.Diagnostics.AddError("Error reading rule", err.Error())
 		return
 	}
 
@@ -157,7 +160,11 @@ func (r *ruleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	data.Enabled = types.BoolValue(rule.Enabled)
 	data.Match = types.StringValue(rule.Match)
 	data.Priority = types.Int32Value(rule.Priority)
-	data.ResourceID = types.Int64PointerValue(rule.ResourceID)
+	// Rules inherited from a resource's default policy report a null resourceId
+	// upstream, so leave the state value untouched to survive the round-trip.
+	if rule.ResourceID != nil {
+		data.ResourceID = types.Int64PointerValue(rule.ResourceID)
+	}
 	data.Value = types.StringValue(rule.Value)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -183,7 +190,7 @@ func (r *ruleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 
 	_, err := r.client.UpdateRule(data.ResourceID.ValueInt64(), state.ID.ValueInt64(), rule)
 	if err != nil {
-		resp.Diagnostics.AddError("Failed to update rule", err.Error())
+		resp.Diagnostics.AddError("Error updating rule", err.Error())
 		return
 	}
 
@@ -207,14 +214,57 @@ func (r *ruleResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 }
 
 func (r *ruleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	id, err := strconv.ParseInt(req.ID, 10, 64)
-	if err != nil {
+	// Import format: resource_id/rule_id. A rule is addressed by its parent
+	// resource id and its own rule id, matching examples/resources/pangolin_rule/import.sh.
+	idParts := strings.Split(req.ID, "/")
+
+	if len(idParts) != 2 || idParts[0] == "" || idParts[1] == "" {
 		resp.Diagnostics.AddError(
 			"Unexpected Import Identifier",
-			fmt.Sprintf("Expected id to be an integer. Got: %q", req.ID),
+			fmt.Sprintf("Expected import identifier with format: resource_id/rule_id. Got: %q", req.ID),
 		)
 		return
 	}
 
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
+	resourceID, err := parseRuleImportPart(idParts[0], "resource_id")
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Unexpected Import Identifier",
+			err.Error(),
+		)
+		return
+	}
+
+	ruleID, err := parseRuleImportPart(idParts[1], "rule_id")
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Unexpected Import Identifier",
+			err.Error(),
+		)
+		return
+	}
+
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("resource_id"), resourceID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), ruleID)...)
+}
+
+// parseRuleImportPart converts one half of a resource_id/rule_id import
+// identifier. It accepts only a run of ASCII digits, so a signed or
+// exponent-looking half ("-5", "+5", "1e3") is rejected at import time
+// instead of seeding a negative id that Read would send to the API.
+func parseRuleImportPart(part string, label string) (int64, error) {
+	invalid := fmt.Errorf("Expected %s to be a non-negative integer. Got: %q", label, part)
+
+	for _, char := range part {
+		if char < '0' || char > '9' {
+			return 0, invalid
+		}
+	}
+
+	parsed, err := strconv.ParseInt(part, 10, 64)
+	if err != nil {
+		return 0, invalid
+	}
+
+	return parsed, nil
 }

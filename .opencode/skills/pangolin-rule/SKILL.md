@@ -1,47 +1,48 @@
 ---
 name: pangolin-rule
-description: Terraform `resource "pangolin_rule"` — `provider/resource_rule.go`, the `action`/`match` enums, `Failed to get rule`, rules past the 1000-rule page.
+description: Terraform `resource "pangolin_rule"` — `provider/resource_rule.go`, the `action`/`match` enums, per-category `value` shapes (`Invalid region ID provided`), `Error reading rule`, `Expected resource_id to be a non-negative integer`, the `resource_id/rule_id` import dialect, rules past the 1000-rule page.
 metadata:
   provider-object: pangolin_rule (resource form)
 ---
 
 # pangolin_rule resource
 
-Manages a block/allow rule attached to a `pangolin_resource`: take `action` on `value` when the request matches the `match` category, evaluated in `priority` order (lower first). Implemented in `provider/resource_rule.go`, registered in `Resources()` at `provider/provider.go:93`. There is **no rule data source** — `DataSources()` (`provider/provider.go:98`) registers only role and site.
+Manages a block/allow rule attached to a `pangolin_resource`: take `action` on `value` when the request matches the `match` category, evaluated in `priority` order (lower first) with disabled rules skipped — upstream confirms both (citation in `reference/internals.md`). Implemented in `provider/resource_rule.go`, registered in `Resources()` at `provider/provider.go:93`. There is **no rule data source** — `DataSources()` (`provider/provider.go:98`) registers only role and site.
 
 ## Attributes
 
-- Required: `resource_id` (Int64, `RequiresReplace`), `action` (`OneOf("ACCEPT","DROP","PASS")` `:67`), `match` (`OneOf("CIDR","IP","PATH","COUNTRY","ASN")` `:74`), `value` (`LengthAtLeast(1)` `:81`), `priority` (Int32, `AtLeast(0)` `:88`).
-- Optional+Computed: `enabled` (default `true` `:94`; the attribute carries no description of its own).
-- Computed: `id` (Int64 — wire key `ruleId`).
+- Required: `resource_id` (Int64, `RequiresReplace` `:62`), `action` (`OneOf("ACCEPT","DROP","PASS")` `:69`), `match` (`OneOf` of the eight API categories `CIDR/IP/PATH/COUNTRY/COUNTRY_IS_NOT/ASN/REGION/METHOD` `:76`), `value` (`LengthAtLeast(1)` `:83`), `priority` (Int32, `AtLeast(0)` `:90`).
+- Optional+Computed: `enabled` (default `true` `:96`, described at `:97`).
+- Computed: `id` (Int64 — wire key `ruleId`, described at `:53`).
 
 ## How a rule takes effect
 
 - Scope is the URL, not the body: `resource_id` is a path parameter (`internal/client/rule.go:20`); the JSON body never mentions the resource.
-- The parent gates rules entirely: `apply_rules` on `pangolin_resource` (`provider/resource_resource.go:295`, "Apply block list rules." `:298`) — and it `ConflictsWith` the proxy fields (`:300`), so a proxy-mode resource cannot use rules at all.
+- The parent gates rules entirely: `apply_rules` on `pangolin_resource` (`provider/resource_resource.go:295`) — and it `ConflictsWith` the proxy fields (`:300`), so a proxy-mode resource cannot use rules at all.
 
 ## Operations and endpoints
 
-- Create: one call, `PUT /resource/{resource_id}/rule` (`internal/client/rule.go:19-21`); `id` comes back in the response (`:137`).
+- Create: one call, `PUT /resource/{resource_id}/rule` (`internal/client/rule.go:19-21`); `id` comes back in the response (`:140`).
 - Read: **there is no singular GET endpoint**. `GetRule` lists `GET /resource/{resource_id}/rules` and scans for the id (`internal/client/rule.go:55`, `:61`); a miss is an error, not a removal.
-- Update: `POST /resource/{resource_id}/{rule_id}` (`:184`), response discarded, `id` re-taken from state (`:190`).
+- Update: `POST /resource/{resource_id}/{rule_id}` (`:191`), response discarded, `id` re-taken from state (`:197`).
 - Delete: `DELETE /resource/{resource_id}/{rule_id}` (`internal/client/rule.go:69-70`).
-- Import identifier: a bare integer rule id — no `resource_id/` prefix (`:210`).
+- Import identifier: `resource_id/rule_id` — `ImportState` (`:216-:249`) splits on `/`, parses each half through `parseRuleImportPart` (`:229`, `:238`; helper at `:255-:270`, ASCII digits only), seeds `resource_id` (`:247`) and `id` (`:248`).
 
 ## Pitfalls
 
-- **The published example is invalid**: `action = "ALLOW"` (`examples/resources/pangolin_rule/resource.tf:3`, mirrored at `docs/resources/rule.md:18`) violates `OneOf("ACCEPT","DROP","PASS")` (`:67`) — copying it fails at parse.
-- **Import is unusable as shipped**: `ImportState` sets only `path.Root("id")` (`:219`), so `resource_id` stays null and the next `Read` calls `GetRule(0, …)` (`:149`) → "Failed to get rule". Declare rules in config instead.
-- **`match` is stricter than the API**: the spec accepts `REGION` on create (`tests/env/config/openapi.yaml:2813`) and `COUNTRY_IS_NOT` on update (`:2945`); the provider's `OneOf` (`:74`) omits both, so region rules can't be expressed.
-- **Rules past 1000 break Read**: `ListRules` sends no `limit`/`offset` (`internal/client/rule.go:43`) and the API defaults `limit` to `'1000'` (`openapi.yaml:3003`), so a rule outside the first page makes Read fail with `failed to get rule %d on resource %d` (`internal/client/rule.go:65`).
-- **Policy-backed resources null out `resource_id`**: when a resource inherits rules from a default policy, the list items carry `resourceId: null`, so Read writes `resource_id = null` (`:160`) and Update/Delete then address resource 0.
-- **No 404 tolerance**: an out-of-band deletion fails Read and keeps state; a failed Delete keeps state too (the framework clears state only when the handler adds no error — `terraform-plugin-framework@v1.19.0` `internal/fwserver/server_deleteresource.go:127-129`).
+- **Values are validated per category, upstream**: `getResourceRuleValueValidationError` (`pangolin@1.26.0` `server/lib/validators.ts:121-:154`) rejects values the category cannot parse, and the provider has no equivalent, so a bad value surfaces as `API error (400)` with the upstream message (observed: `Invalid region ID provided`) — the trap that made a `REGION` fixture with `value = "US"` fail. The shapes are now documented in user prose (`docs/resources/rule.md:63`, from `provider/resource_rule.go:81`), so only the missing validator remains open — details in `reference/internals.md`.
+- **Import is fixed AND tested**: `ImportState` (`:216-:249`) splits `resource_id/rule_id` and seeds both roots (`:247`, `:248`); `TestAccRule_Basic` step 3 (`provider/resource_rule_test.go:55-:65`) imports it via `ImportStateIdFunc: testAccRuleImportIdentifier(...)` (`:64`) — the ids only exist at runtime, so the func wins over `ImportStateId` and the harness default `Primary.ID` (precedence in `reference/internals.md`). `testAccRuleIDUnchanged` (`:102`) pins the id across steps, so a silent destroy+recreate now fails.
+- **Import needs the parent too**: an unimported `pangolin_resource` leaves `pangolin_resource.example.id` unknown, so the rule's `resource_id` mismatches state and `RequiresReplace()` (`:62`) destroys the just-imported rule. `docs/resources/rule.md:79-:109` imports the parent first (comment `:81`); `import.sh` runs two commands, parent first (`:115-:116`).
+- **Import rejects non-digit ids**: `parseRuleImportPart` (`:255`) accepts only ASCII digits, so `-5`, `+5`, `1e3` fail with `Expected resource_id to be a non-negative integer. Got: "-5"` (`:256`) instead of seeding a negative id that Read would send to `GET /resource/-5/rules` (`internal/client/rule.go:42`); the message quotes the offending half, matching `provider/resource_role.go:184`.
+- **Rules past 1000 break Read**: `ListRules` sends no `limit`/`offset` (`internal/client/rule.go:43`) and the API defaults `limit` to `'1000'` (`openapi.yaml:5279`), so a rule outside the first page makes Read fail with `failed to get rule %d on resource %d` (`internal/client/rule.go:65`).
+- **Policy-inherited rules report `resourceId: null`**: upstream hardcodes it (`listResourceRules.ts:54`), but Read now guards the assignment (`:165-:167`) so the state value survives; without the guard the next plan trips `RequiresReplace()` on `resource_id` (`+ resource_id = 22 # forces replacement`). Residual: none — import is exercised by `TestAccRule_Basic` step 3.
+- **No 404 tolerance**: an out-of-band deletion fails Read and keeps state; a failed Delete keeps state too (the framework clears state only when the handler adds no error — `server_deleteresource.go:127-129`, full path in `reference/internals.md`).
 - `enabled` is always serialized: the wire field is a plain `bool` with no `omitempty` (`internal/client/rule.go:16`), so the default `true` ships even if you never set it.
-- `resource_id`'s description is a copy/paste leftover — "The ID of the resource this **target** belongs to." (`:58`), and it shows up in the generated docs (`docs/resources/rule.md:42`).
+- **Already handled — don't re-report**: published examples (incl. `resource_disabled.tf`), widened `match` enum, `resource_id`/`enabled`/`id`/`action`/`value` descriptions (the last two now enumerate their values and per-category shapes), normalized `Error … rule` titles (`:136`, `:154`, `:193`, `:211`), the `## Import` docs section (`docs/resources/rule.md:73-:117`, parent-first), the dialect stated in the resource description (`:49`, rendering at `docs/resources/rule.md:11`), digit-only import parsing, and the import/id-pinning test helpers (`provider/resource_rule_test.go:102`, `:142`); details in `reference/internals.md`.
 
 ## References
 
-- `reference/internals.md` — attribute/schema map, endpoint-to-spec comparison, literal error strings, docs drift, upstream list-response behavior; all cited `path:line`.
+- `reference/internals.md` — attribute/schema map, endpoint-to-spec comparison, literal error strings, import dialect, docs drift, upstream list-response behavior, acceptance-test coverage, and the per-category `value` validators upstream runs; all cited `path:line`.
 
 ## See also
 

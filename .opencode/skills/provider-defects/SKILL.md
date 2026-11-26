@@ -16,7 +16,7 @@ Every hole recorded while writing the object skills, as a maintenance queue: one
 3. **FAILS-RUN** — systemic: no construct tolerates 404. `doRequest` maps every non-2xx to `API error (%d): %s` (`internal/client/client.go:64-:66`), so out-of-band deletion fails Read and Delete and keeps state everywhere. Fix once in the transport, not per object.
 4. **SILENT-DRIFT** — the plan never converges: no-op validators, nil-pointer `omitempty` fields the update drops so server values persist and Read restores them, discarded Update responses, rebuild guards that keep planned values.
 5. **SPEC-DRIFT** — the API has knobs no attribute exposes: `responseHeaders` (the provider now models `mode` and `requestHeaders`, but not `responseHeaders`), `tags`, `sessionRevalidation`, `skipToIdpId`, the granular add/remove endpoints, searchable data sources.
-6. **DOCS-GAP / TEST-GAP** — generated docs drop every default, validator, and plan modifier; `pangolin_rule` has no test file at all; role and site data sources have none either.
+6. **DOCS-GAP / TEST-GAP** — generated docs drop every default, validator, and plan modifier; four objects still have no test file (rule's gap is closed); role and site data sources have none either.
 
 ## Ledger coverage
 
@@ -24,7 +24,7 @@ Every hole recorded while writing the object skills, as a maintenance queue: one
 |---|---|---|
 | `pangolin_resource` | model `responseHeaders` (SPEC-DRIFT); add an `UpgradeState` test (TEST-GAP) — the `ConflictsWith()` args are FIXED | §Resource |
 | `pangolin_target` | rebuild writes `Enabled` from the wrong row — health-check flag lost | §Target |
-| `pangolin_rule` | add an acceptance test; fix the docs example (`action = "ALLOW"` is invalid) | §Rule |
+| `pangolin_rule` | page `ListRules`; nil-deref `GetRule`; batch policy endpoint; per-category `value` validation; no Delete step; `TestAccRule_Region` create-only — import tested, `id` pinned, dialect documented, digit-only import parsing, `action`/`value` prose now FIXED | §Rule |
 | `pangolin_idp` | restore `IdpPost` as a **flat** request type | §IDP |
 | `pangolin_role` | the hardcoded delete body `{"roleId": "2"}` breaks any org without Member at id 2 | §Role |
 | `pangolin_role` (data source) | resolve the `pangolin_role` TypeName collision experimentally | §Role data source |

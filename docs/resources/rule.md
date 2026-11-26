@@ -3,31 +3,51 @@
 page_title: "pangolin_rule Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages a rule for a resource.
+  Manages a rule for a resource. Rules are imported with the identifier resource_id/rule_id: the parent pangolin_resource id, a slash, then the rule's own id.
 ---
 
 # pangolin_rule (Resource)
 
-Manages a rule for a resource.
+Manages a rule for a resource. Rules are imported with the identifier `resource_id/rule_id`: the parent `pangolin_resource` id, a slash, then the rule's own id.
 
 ## Example Usage
 
 ```terraform
 resource "pangolin_rule" "example" {
   resource_id = pangolin_resource.example.id
-  action      = "ALLOW"
+  action      = "DROP"
   match       = "CIDR"
   value       = "100.0.0.0/24"
   priority    = 1
 }
 
 resource "pangolin_resource" "example" {
-  org_id    = "your-org-id"
-  name      = "Example App Resource"
-  protocol  = "tcp"
-  http      = true
-  subdomain = "example-app"
-  domain_id = "your-domain-id"
+  org_id      = "your-org-id"
+  name        = "Example App Resource"
+  mode        = "http"
+  subdomain   = "example-app"
+  domain_id   = "your-domain-id"
+  apply_rules = true
+}
+```
+
+```terraform
+resource "pangolin_rule" "example" {
+  resource_id = pangolin_resource.example.id
+  action      = "ACCEPT"
+  match       = "PATH"
+  value       = "/health"
+  priority    = 0
+  enabled     = false
+}
+
+resource "pangolin_resource" "example" {
+  org_id      = "your-org-id"
+  name        = "Example App Resource"
+  mode        = "http"
+  subdomain   = "example-app"
+  domain_id   = "your-domain-id"
+  apply_rules = true
 }
 ```
 
@@ -36,16 +56,62 @@ resource "pangolin_resource" "example" {
 
 ### Required
 
-- `action` (String) The action to perform for the match.
-- `match` (String) What category to match on.
+- `action` (String) The action to perform on a match. One of `ACCEPT`, `DROP`, or `PASS`.
+- `match` (String) The category to match on. One of `CIDR`, `IP`, `PATH`, `COUNTRY`, `COUNTRY_IS_NOT`, `ASN`, `REGION`, or `METHOD`.
 - `priority` (Number) The priority to evaluate the rules. Lower number is evaluated first.
-- `resource_id` (Number) The ID of the resource this target belongs to.
-- `value` (String) The value to match.
+- `resource_id` (Number) The ID of the parent `pangolin_resource` this rule belongs to. Changing this value recreates the rule.
+- `value` (String) The value to match, in the format required by `match`: a CIDR for `CIDR`, an IP for `IP`, a URL glob pattern for `PATH`, a country code for `COUNTRY` or `COUNTRY_IS_NOT`, a United Nations region code for `REGION`, an ASN (`AS<n>`, `ALL`, or `AS0`) for `ASN`, or an HTTP method list for `METHOD`.
 
 ### Optional
 
-- `enabled` (Boolean)
+- `enabled` (Boolean) Whether the rule is enabled. Defaults to `true`. A disabled rule is stored but not evaluated.
 
 ### Read-Only
 
-- `id` (Number) The ID of this resource.
+- `id` (Number) The rule's identifier assigned by Pangolin. It is unique within its parent resource.
+
+## Import
+
+Import is supported using the following syntax:
+
+In Terraform v1.5.0 and later, the [`import` block](https://developer.hashicorp.com/terraform/language/import) can be used with the `id` attribute, for example:
+
+```terraform
+# Import the parent resource as well: the rule's resource_id refers to it, so an
+# unimported parent makes the next plan recreate the rule. The parent's config
+# below must describe the real resource, or the plan shows updates to it.
+import {
+  to = pangolin_resource.example
+  id = "22"
+}
+
+import {
+  to = pangolin_rule.example
+  id = "22/1"
+}
+
+resource "pangolin_rule" "example" {
+  resource_id = pangolin_resource.example.id
+  action      = "DROP"
+  match       = "CIDR"
+  value       = "100.0.0.0/24"
+  priority    = 1
+}
+
+resource "pangolin_resource" "example" {
+  org_id      = "your-org-id"
+  name        = "Example App Resource"
+  mode        = "http"
+  subdomain   = "example-app"
+  domain_id   = "your-domain-id"
+  apply_rules = true
+}
+```
+
+The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
+
+```shell
+# Import the parent resource first, then the rule as <parent resource id>/<rule id>.
+terraform import pangolin_resource.example 22
+terraform import pangolin_rule.example "22/1"
+```

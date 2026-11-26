@@ -9,7 +9,7 @@ One skill per Terraform object implemented by terraform-provider-pangolin, plus 
 | `pangolin-site-resource` | `resource "pangolin_site_resource"` | managing a site resource; `site_ids`; `resource_site_resource.go`; `Failed to get roles for site resource` |
 | `pangolin-target` | `resource "pangolin_target"` | managing a target; `resource_target.go`; `health_check`; `PUT /resource/{id}/target` |
 | `pangolin-resource` | `resource "pangolin_resource"` | managing an org resource; required `mode` (http/ssh/rdp/vnc/tcp/udp/inference); `resource_resource.go`; `checkConflicts`/`rawMode`; `PUT /org/{org}/resource`; `GET /resource/{id}` |
-| `pangolin-rule` | `resource "pangolin_rule"` | managing a resource rule; `resource_rule.go`; `action`/`match` enums; `Failed to get rule`; `PUT /resource/{id}/rule` |
+| `pangolin-rule` | `resource "pangolin_rule"` | managing a resource rule; `resource_rule.go`; `action`/`match` enums; per-category `value` shapes (`Invalid region ID provided`); `Failed to get rule`; `PUT /resource/{id}/rule` |
 | `pangolin-role` | `resource "pangolin_role"` | managing an org role; `resource_role.go`; `Error reading role`; `org_id/role_id` import; delete workaround `{"roleId": "2"}` |
 | `pangolin-role-data-source` | `data "pangolin_role"` | resolving a role by exact name; `data_source_role.go`; `Role not found`; `GET /org/{org}/roles`; case-sensitive match |
 | `pangolin-idp` | `resource "pangolin_idp"` | managing a global OIDC IdP; `resource_idp.go`; the broken `IdpPost` struct; `Error updating Idp`; `PUT /idp/oidc` |

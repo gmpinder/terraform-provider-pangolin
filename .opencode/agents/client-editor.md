@@ -17,6 +17,9 @@ permissions:
   - action: read
     resource: .opencode/skills/**
     effect: allow
+  - action: read
+    resource: .agents/skills/**
+    effect: allow
   - action: external_directory
     resource: ~/.local/share/opencode/repos/*
     effect: allow
@@ -37,6 +40,9 @@ permissions:
     effect: allow
   - action: shell
     resource: "ls *"
+    effect: allow
+  - action: skill
+    resource: "*"
     effect: allow
 ---
 
