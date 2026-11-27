@@ -64,7 +64,7 @@ Only the site reference changed; every other attribute appears in both, same ord
 
 ## Read behavior details
 
-- Miss error from the list-scan: `fmt.Errorf("failed to find site resource %d for org %s", resID, orgID)` at `internal/client/site_resource.go:101`; surfaced as AddError `Error reading site resource` at `provider/resource_site_resource.go:418` with `return`, so a remote miss never removes state (`:408-420`).
+- Miss from the list-scan is now `&NotFoundError{Body: "failed to find site resource %d for org %s"}` at `internal/client/site_resource.go:101`; Read's `client.IsNotFound` branch (`provider/resource_site_resource.go:419`) warns "Site resource %d for org %s was deleted out-of-band, removing it from state" (`:429-:437`, message `:432`) and removes state (`:438`); other failures add `Error reading site resource` (`:441`).
 - Sub-fetch errors are added without `return` and rely on else-branches: roles at `:439`, users at `:448`, clients at `:458` — all three titled `Failed to get roles for site resource` (copy-paste). State is still set at `:465` alongside the diagnostics.
 
 ## ID handling
@@ -92,7 +92,7 @@ Only the site reference changed; every other attribute appears in both, same ord
 
 - `Update` re-sends `res.SiteIDs` (`provider/resource_site_resource.go:492`) although `site_ids` is `RequiresReplace` — dead code for that field.
 - `GetSiteResourceRoles` / `GetSiteResourceClients` return Go `int`, not `int64` (`internal/client/site_resource.go:121`, `:167`), while the schema declares `Int64Type` elements.
-- No 404 tolerance anywhere: `doRequest` turns any non-2xx into an error, and `Delete` (`provider/resource_site_resource.go:520-524`) makes that a hard failure.
+- 404 tolerance now present: `doRequest` returns `NotFoundError` on HTTP 404 (`internal/client/client.go:89-:91`), and `Delete` returns quietly on `client.IsNotFound` (`provider/resource_site_resource.go:545-:547`); other failures add `Error deleting site resource` (`:549`).
 
 ## Acceptance tests (`provider/resource_site_resource_test.go`)
 
@@ -100,7 +100,7 @@ Only the site reference changed; every other attribute appears in both, same ord
 - Step 1 (`:20-29`): creates from config, checks `name` / `mode` / `destination` / `alias` plus `TestCheckResourceAttrSet` on `id` (`:23-27`).
 - Step 2 (`:30-37`): re-config with name `updated-app`, `mode = "cidr"`, `destination = "10.0.0.0/24"` — exercises `Update`; asserts nothing on `alias`.
 - Config helper `testAccSiteResourceConfig` (`:42-79`) declares a helper `pangolin_site` (`:49-52`), uses `site_ids = [pangolin_site.test.id]` (`:56`), and declares a second untested `pangolin_site_resource.test_1` (`:70-77`).
-- No Delete, Import, or UpgradeState acceptance coverage.
+- Destroy is now covered: `TestAccSiteResource_Disappears` (`:109`) with out-of-band delete (`testAccDeleteOutOfBand` call `:126`) and `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_site_resource", testAccCheckSiteResourceGone)` (`:138`). No Import or UpgradeState acceptance coverage.
 
 ## Docs vs code (`docs/resources/site_resource.md`)
 

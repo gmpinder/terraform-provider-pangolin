@@ -35,11 +35,15 @@ test-acc: test-reset
 # timeout.
 # Usage: make test-acc-one TEST=TestAccRule_Basic
 test-acc-one: test-reset
-	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
+	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 TF_LOG=info go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
 
 # Usage: make test-acc-debug TEST=TestAccRule_Basic
 test-acc-debug: test-reset
-	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
+	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 TF_LOG=debug go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
+
+# Usage: make test-acc-trace TEST=TestAccRule_Basic
+test-acc-trace: test-reset
+	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 TF_LOG=trace go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
 
 # Generate documentation
 docs:

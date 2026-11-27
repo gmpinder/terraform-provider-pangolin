@@ -22,6 +22,7 @@ func TestAccRule_Basic(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckGoneAfterDestroy("pangolin_rule", testAccCheckRuleGone),
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
@@ -77,6 +78,7 @@ func TestAccRule_Region(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccCheckGoneAfterDestroy("pangolin_rule", testAccCheckRuleGone),
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing

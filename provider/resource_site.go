@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var _ resource.Resource = &siteResource{}
@@ -224,6 +225,28 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 	site, err := r.client.GetSite(data.OrgID.ValueString(), data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The site was deleted out-of-band, so drop it from state and let
+			// the next plan recreate it.
+			ids := map[string]any{
+				"site_id": data.ID.ValueInt64(),
+				"org_id":  data.OrgID.ValueString(),
+			}
+			// Log the removal at warn level so users see why the site vanished.
+			// The ids are also interpolated into the message, since some log
+			// sinks only surface the message text.
+			tflog.Warn(
+				ctx,
+				fmt.Sprintf(
+					"Site %d under org %s was deleted out-of-band, removing it from state",
+					data.ID.ValueInt64(),
+					data.OrgID.ValueString(),
+				),
+				ids,
+			)
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Error reading role", err.Error())
 		return
 	}
@@ -278,6 +301,11 @@ func (r *siteResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 	err := r.client.DeleteSite(data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The site is already gone, which is the desired end state.
+			return
+		}
+
 		resp.Diagnostics.AddError("Error deleting site", err.Error())
 		return
 	}

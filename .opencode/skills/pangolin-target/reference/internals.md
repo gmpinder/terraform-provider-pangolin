@@ -64,7 +64,7 @@ All citations are workspace-relative `path:line`.
 - health-check rebuild is gated by `if target.HCHostname != nil && target.HCPort != nil {` at `provider/resource_target.go:387-388`; the block body runs `:388-441` and assigns `data.HealthCheck` at `:439-441`. When the guard fails, no rebuild happens and the planned value survives.
 - Bug: the rebuild sets `Enabled: types.BoolPointerValue(target.Enabled)` at `provider/resource_target.go:389` — the top-level target enabled flag, not the health-check's own field. The client's wire field for it is `HCEnabled` (`internal/client/target.go:18`). Create (`provider/resource_target.go:333`) and Update (`:475`) correctly write `healthcheck.Enabled` into `HCEnabled`, so the value is lost on the first `Read`.
 - The headers sub-block carries an extra guard `if target.HCHeaders != nil` at `provider/resource_target.go:405` with no else branch, so `healthcheck.Headers` stays null when the API omits them.
-- No 404 path: `doRequest` converts any non-2xx into a generic error (`internal/client/client.go:64-65`), and `Read` unconditionally adds `Error reading target` (`provider/resource_target.go:370`) — no state removal.
+- 404 path now present: `doRequest` returns `NotFoundError` on HTTP 404 (`internal/client/client.go:89-:91`), and `Read` branches on `client.IsNotFound` (`provider/resource_target.go:371`) — `tflog.Warn` "Target %d of resource %d was deleted out-of-band, removing it from state" (`:381-:389`, message `:384`) then `resp.State.RemoveResource(ctx)` (`:390`); other failures still add `Error reading target` (`:393`).
 
 ## ID handling
 
@@ -86,12 +86,12 @@ All citations are workspace-relative `path:line`.
 
 ## Other behaviors
 
-- `Delete` (`provider/resource_target.go:509-513`) is not idempotent: any failure, including an already-deleted or 404 target, is a hard error; no acceptance test covers `Delete`.
+- `Delete` is idempotent for not-found: `client.IsNotFound(err)` returns quietly (`provider/resource_target.go:534-:536`); other failures add `Error deleting target` (`:538`). `TestAccTarget_Disappears` (`provider/resource_target_test.go:64`) covers destroy via `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_target", testAccCheckTargetGone)` (`:93`).
 - Wire quirk: `hcHeaders` may arrive as a stringified JSON array on `PUT`; a custom `UnmarshalJSON` at `internal/client/target.go:50-82` double-decodes when the payload begins with `"` (`:57-69`).
 
 ## Acceptance tests (`provider/resource_target_test.go`)
 
-- Single test `TestAccTarget_Basic` (`:11`), skipped unless `TF_ACC` is set (`:13`).
+- Two tests: `TestAccTarget_Basic` (`:11`) and `TestAccTarget_Disappears` (`:64`) — the latter deletes out-of-band during Check (`testAccDeleteOutOfBand` call `:81`), expects a non-empty plan, then destroys under `CheckDestroy` (`:93`).
 - Step 1 (`:20-27`): creates via `testAccTargetConfig("10.0.0.1", 80)` (`:21`); asserts `ip` (`:23`), `port` (`:24`), and `id` set (`:25`).
 - Step 2 (`:28-34`): re-config `"10.0.0.2", 443` (`:29`); asserts only `ip` (`:31`) and `port` (`:32`) — no `id`, no health-check assertion.
 - Config helper `testAccTargetConfig` (`:39-88`) declares a sibling `pangolin_resource` (`:46-52`) that now uses `mode = "http"` at `:49` (the old `http`/`protocol` pair is gone), a `pangolin_site` fixture (`:54-57`), the target under test `pangolin_target.test` (`:59-65`), and a second target `test_healthcheck` (`:67-86`) with a full `health_check` block including `headers[{name, value}]` — declared but never asserted.

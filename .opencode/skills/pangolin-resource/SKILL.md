@@ -33,7 +33,7 @@ The current schema is `Version: 1` (`provider/resource_resource.go:397-659`); it
 - **Gated reads leave stale state**: `Read` skips the whitelist/users/roles fetches when `email_whitelist_enabled`/`sso` are false (`:912`, `:927`) — flip a flag and the old value stays in state.
 - **`roles` loses id 1**: `GetResourceRoles` filters out `ADMIN_ID = 1` (`internal/client/resource.go:49`, `:221`), so a config that names the admin role never converges.
 - **Update never clears**: it sends `name`/`nice_id`/`enabled` plus its mode's fields (`:997-1020`); every other wire key is a nil pointer `omitempty` drops, so an attribute you delete from config stays server-side and the next `Read` restores it.
-- **No 404 tolerance**: any non-2xx becomes `API error (%d): %s` (`internal/client/client.go:64-66`), so an out-of-band deletion fails `Read` and keeps state; `Delete` (`:1082-1086`) is not idempotent.
+- **404 tolerance now present**: `Read` removes state and logs `tflog.Warn` ("Resource %d was deleted out-of-band, removing it from state" with structured ids, `provider/resource_resource.go:888-:905`); `Delete` returns quietly on not-found (`:1105`). HTTP 404 arrives as `NotFoundError` from `internal/client/client.go` and is tested by `client.IsNotFound`.
 - **Create is not atomic**: failures after the first call add diagnostics but never `return` (`:780`–`:830`), and the roles/users sub-calls (`:814`, `:826`) run even when list conversion failed — Update guards the same calls. A half-built resource lands in state with the create call's `id`.
 - **No nil-pointer crash on the response**: Create/Update branch on `rawMode()` of the **planned** `mode` (`:708`, `:763`, `:1003`), never on a response member, so the old `if *created.Http {` deref is gone.
 

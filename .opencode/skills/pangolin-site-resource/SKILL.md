@@ -31,7 +31,7 @@ The docs example is now regenerated to the V1 form: `examples/resources/pangolin
 
 ## Pitfalls
 
-- Missing on Read is a hard failure: the client raises `failed to find site resource %d for org %s`; nothing is removed from state.
+- Missing on Read now removes state: the scan miss raises `NotFoundError` "failed to find site resource %d for org %s" (`internal/client/site_resource.go:101`), and Read's `client.IsNotFound` branch logs `tflog.Warn` and calls `resp.State.RemoveResource` (`provider/resource_site_resource.go:419-:438`).
 - All three sub-fetch errors in Read share the title `Failed to get roles for site resource` (`:439`, `:448`, `:458`) and are added without `return` — a partial Read still succeeds with diagnostics.
 - `user_ids` is a list of strings; `role_ids` and `client_ids` are lists of numbers.
 - Update re-sends `site_ids` although that attribute is `RequiresReplace` — that branch can never fire.

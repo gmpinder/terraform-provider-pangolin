@@ -20,7 +20,7 @@ Manages a Pangolin site. Implemented in `provider/resource_site.go`, registered 
 - Create: `GET /org/{org}/pick-site-defaults` then `PUT /org/{org}/site`; for `type = "newt"` the newt credentials come from the defaults call. If `nice_id` is set on create, an extra `POST /site/{id}` update fires afterwards.
 - Read: `GET /site/{id}`.
 - Update: `POST /site/{id}`, sending only `name` (and `nice_id` when set); the response is discarded.
-- Delete: `DELETE /site/{id}`; an API failure is an error (no 404-swallowing, not idempotent).
+- Delete: `DELETE /site/{id}`; a not-found now returns quietly (`provider/resource_site.go:304`), other failures error. Read likewise removes state on a 404 with a `tflog.Warn` (`:228-:247`).
 - Import identifier: `org_id/<numeric site id>`. The provider's error text misleadingly says `org_id/role_id`.
 
 ## Pitfalls

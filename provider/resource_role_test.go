@@ -2,18 +2,26 @@ package provider
 
 import (
 	"fmt"
+	"os"
+	"strconv"
 	"testing"
 
+	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
 func TestAccRole_Basic(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			// Create and Read testing
 			{
+				//
 				Config: testAccRoleConfig("Test Role", "Test Description"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_role.test", "name", "Test Role"),
@@ -23,6 +31,7 @@ func TestAccRole_Basic(t *testing.T) {
 			},
 			// Update and Read testing
 			{
+				//
 				Config: testAccRoleConfig("Updated Role", "Updated Description"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("pangolin_role.test", "name", "Updated Role"),
@@ -47,4 +56,97 @@ resource "pangolin_role" "test" {
   description = %[5]q
 }
 `, testURL, testToken, testOrgID, name, description)
+}
+
+// testAccRoleDisappearsChecks asserts the role's attributes. The out-of-band
+// delete is added only by the step that expects a non-empty plan afterwards.
+func testAccRoleDisappearsChecks() resource.TestCheckFunc {
+	return resource.ComposeAggregateTestCheckFunc(
+		//
+		// The name and description below must match testAccRoleConfig's
+		// arguments in the TestAccRole_Disappears steps.
+		//
+		resource.TestCheckResourceAttr("pangolin_role.test", "name", "Disappears Role"),
+		resource.TestCheckResourceAttr("pangolin_role.test", "description", "Disappears Description"),
+		resource.TestCheckResourceAttrSet("pangolin_role.test", "id"),
+	)
+}
+
+// testAccDeleteRoleOutOfBand issues the DELETE a non-Terraform actor would
+// issue for the role held in state: the org the role belongs to and the
+// role's own id. The client already embeds the replacement-role workaround.
+func testAccDeleteRoleOutOfBand(id string, attributes map[string]string) error {
+	own, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return fmt.Errorf("role id %q is not an integer", id)
+	}
+
+	orgID := attributes["org_id"]
+	if orgID == "" {
+		return fmt.Errorf("role %q has no org_id in state", id)
+	}
+
+	return client.NewClient(testURL, testToken).DeleteRole(orgID, int(own))
+}
+
+// The out-of-band delete proves Read removes state and that CheckDestroy must
+// tolerate a DELETE answering 404.
+func TestAccRole_Disappears(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create and Read testing. The out-of-band delete during Check
+				// makes this step's final plan non-empty: the role must be
+				// recreated. Disappears scenario:
+				// https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
+				//
+				// The name and description below must match testAccRoleDisappearsChecks.
+				//
+				Config: testAccRoleConfig("Disappears Role", "Disappears Description"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccRoleDisappearsChecks(),
+					testAccDeleteOutOfBand("pangolin_role", "pangolin_role.test", testAccDeleteRoleOutOfBand),
+				),
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				// Recreate the role the out-of-band delete removed, exercising the
+				// Read not-found path.
+				Config: testAccRoleConfig("Disappears Role", "Disappears Description"),
+				Check:  testAccRoleDisappearsChecks(),
+			},
+		},
+		// Destroy testing: the role must be verifiably absent from the API
+		// afterwards, and a second DELETE answering 404 must not fail.
+		CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_role", testAccCheckRoleGone),
+	})
+}
+
+// testAccCheckRoleGone asks the API for the role and returns nil only when the
+// lookup answers not-found, proving destroy actually removed it.
+func testAccCheckRoleGone(id string, attributes map[string]string) error {
+	own, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return fmt.Errorf("role id %q is not an integer", id)
+	}
+
+	orgID := attributes["org_id"]
+	if orgID == "" {
+		return fmt.Errorf("role %q has no org_id in state", id)
+	}
+
+	c := client.NewClient(testURL, testToken)
+	if _, err := c.GetRole(orgID, int(own)); err == nil {
+		return fmt.Errorf("role %q still exists on the API", id)
+	} else if !client.IsNotFound(err) {
+		return err
+	}
+
+	return nil
 }

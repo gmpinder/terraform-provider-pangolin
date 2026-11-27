@@ -26,6 +26,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var _ resource.Resource = &resourceResource{}
@@ -884,6 +885,26 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 
 	res, err := r.client.GetResource(data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The resource was deleted out-of-band, so drop it from state and
+			// let the next plan recreate it.
+			ids := map[string]any{
+				"resource_id": data.ID.ValueInt64(),
+			}
+			// Log the removal at warn level so users see why the resource vanished.
+			// The id is also interpolated into the message, since some log
+			// sinks only surface the message text.
+			tflog.Warn(
+				ctx,
+				fmt.Sprintf(
+					"Resource %d was deleted out-of-band, removing it from state",
+					data.ID.ValueInt64(),
+				),
+				ids,
+			)
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Error reading resource", err.Error())
 		return
 	}
@@ -1081,6 +1102,10 @@ func (r *resourceResource) Delete(ctx context.Context, req resource.DeleteReques
 
 	err := r.client.DeleteResource(data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The resource is already gone, which is the desired end state.
+			return
+		}
 		resp.Diagnostics.AddError("Error deleting resource", err.Error())
 		return
 	}

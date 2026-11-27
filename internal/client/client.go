@@ -3,6 +3,7 @@ package client
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,6 +33,30 @@ type apiResponse struct {
 	Message string          `json:"message"`
 }
 
+// NotFoundError is what the transport returns when the API reports the object
+// is gone. It is a distinct type so callers can branch on "not found" instead
+// of matching diagnostic text.
+type NotFoundError struct {
+	// Status is the HTTP status when the API reported the miss, or 0 when a
+	// client-side scan came up empty and no request was made.
+	Status int
+	// Body is the raw response body, or the client's own description of the miss.
+	Body string
+}
+
+func (e *NotFoundError) Error() string {
+	if e.Status == 0 {
+		return e.Body
+	}
+	return fmt.Sprintf("API error (%d): %s", e.Status, e.Body)
+}
+
+// IsNotFound reports whether err is, or wraps, a NotFoundError.
+func IsNotFound(err error) bool {
+	var notFound *NotFoundError
+	return errors.As(err, &notFound)
+}
+
 func (c *Client) doRequest(method, path string, body any) ([]byte, error) {
 	var bodyReader io.Reader
 	if body != nil {
@@ -59,6 +84,10 @@ func (c *Client) doRequest(method, path string, body any) ([]byte, error) {
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
+	}
+
+	if resp.StatusCode == 404 {
+		return nil, &NotFoundError{Status: resp.StatusCode, Body: string(respBody)}
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

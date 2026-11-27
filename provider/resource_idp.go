@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var _ resource.Resource = &idpResource{}
@@ -230,6 +231,26 @@ func (r *idpResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 
 	idp, err := r.client.GetIdP(data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The IdP was deleted out-of-band, so drop it from state and let
+			// the next plan recreate it.
+			ids := map[string]any{
+				"idp_id": data.ID.ValueInt64(),
+			}
+			// Log the removal at warn level so users see why the IdP vanished.
+			// The id is also interpolated into the message, since some log
+			// sinks only surface the message text.
+			tflog.Warn(
+				ctx,
+				fmt.Sprintf(
+					"IdP %d was deleted out-of-band, removing it from state",
+					data.ID.ValueInt64(),
+				),
+				ids,
+			)
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Error reading IdP", err.Error())
 		return
 	}
@@ -299,6 +320,10 @@ func (r *idpResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 
 	err := r.client.DeleteOIDCIdP(data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The IdP is already gone, which is the desired end state.
+			return
+		}
 		resp.Diagnostics.AddError("Error deleting IdP", err.Error())
 		return
 	}

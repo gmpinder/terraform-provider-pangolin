@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var _ resource.Resource = &targetResource{}
@@ -367,6 +368,28 @@ func (r *targetResource) Read(ctx context.Context, req resource.ReadRequest, res
 
 	target, err := r.client.GetTarget(data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The target was deleted out-of-band, so drop it from state and let
+			// the next plan recreate it.
+			ids := map[string]any{
+				"target_id":   data.ID.ValueInt64(),
+				"resource_id": data.ResourceID.ValueInt64(),
+			}
+			// Log the removal at warn level so users see why the target vanished.
+			// The ids are also interpolated into the message, since some log
+			// sinks only surface the message text.
+			tflog.Warn(
+				ctx,
+				fmt.Sprintf(
+					"Target %d of resource %d was deleted out-of-band, removing it from state",
+					data.ID.ValueInt64(),
+					data.ResourceID.ValueInt64(),
+				),
+				ids,
+			)
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Error reading target", err.Error())
 		return
 	}
@@ -508,6 +531,10 @@ func (r *targetResource) Delete(ctx context.Context, req resource.DeleteRequest,
 
 	err := r.client.DeleteTarget(data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The target is already gone, which is the desired end state.
+			return
+		}
 		resp.Diagnostics.AddError("Error deleting target", err.Error())
 		return
 	}

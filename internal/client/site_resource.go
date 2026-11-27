@@ -98,7 +98,7 @@ func (c *Client) GetSiteResource(orgID string, resID int64) (*SiteResource, erro
 			return &sr, nil
 		}
 	}
-	return nil, fmt.Errorf("failed to find site resource %d for org %s", resID, orgID)
+	return nil, &NotFoundError{Body: fmt.Sprintf("failed to find site resource %d for org %s", resID, orgID)}
 }
 
 func (c *Client) UpdateSiteResource(resID int64, res *SiteResource) (*SiteResource, error) {

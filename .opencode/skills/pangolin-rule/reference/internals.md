@@ -39,9 +39,10 @@ Metadata `provider/resource_rule.go:43`, Schema `:47`, Configure `:103`, Create 
 | `:211` | `Error deleting rule` | `err.Error()` — titles are now house-consistent (`Error … rule` across all four) |
 | `:222-:225` | `Unexpected Import Identifier` | `Expected import identifier with format: resource_id/rule_id. Got: %q` |
 | `:231-:234`, `:240-:243` | `Unexpected Import Identifier` | body is `err.Error()` (`:233`, `:242`) from `parseRuleImportPart`: `Expected resource_id to be a non-negative integer. Got: %q` / `Expected rule_id …` (format string at `:256`) |
-| `internal/client/rule.go:65` | — (thrown error) | `failed to get rule %d on resource %d` |
-| `internal/client/client.go:65` | — | `API error (%d): %s` for every non-2xx |
-| `internal/client/client.go:74` | — | `API failure: %s` for envelope-level failure |
+| `internal/client/rule.go:65` | — (thrown `NotFoundError`) | `failed to get rule %d on resource %d` |
+| `internal/client/client.go:89-:91` | — | HTTP 404 → `NotFoundError` (`Error()` renders `API error (404): %s` at `:47-:52`) |
+| `internal/client/client.go:93-:95` | — | `API error (%d): %s` for every other non-2xx |
+| `internal/client/client.go:102-:104` | — | `API failure: %s` for envelope-level failure |
 
 ## Create flow (`:117-:142`)
 
@@ -50,11 +51,11 @@ Metadata `provider/resource_rule.go:43`, Schema `:47`, Configure `:103`, Create 
 - `:140` `data.ID = types.Int64PointerValue(createdRule.ID)`; `:141` `resp.State.Set`.
 - Exactly one API call — no second call, no conditional sub-calls, and **no `IsUnknown()` backfill anywhere in the file** (contrast `provider/resource_resource.go:435-:496`).
 
-## Read flow (`:144-:171`)
+## Read flow (`:145-:194`)
 
-- `:152` `rule, err := r.client.GetRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())`; failure adds `:154` `Error reading rule` (state kept).
-- `:158-:168` reassign **all seven** model fields from the response, including `data.ID` (`:158`) and `data.ResourceID = types.Int64PointerValue(rule.ResourceID)` (`:166`) — but the assignment is now guarded by `if rule.ResourceID != nil` (`:165-:167`), so a list item carrying `resourceId: null` leaves the state value untouched instead of nulling it.
-- No conditional sub-fetches (contrast `pangolin_resource` guards at `:618`/`:633`). `:170` `resp.State.Set`.
+- `:153` `rule, err := r.client.GetRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())`; a `client.IsNotFound(err)` branch (`:155`) logs `tflog.Warn` "Rule %d of resource %d was deleted out-of-band, removing it from state" (`:165-:173`, message at `:168`, structured ids `rule_id`/`resource_id`) and calls `resp.State.RemoveResource(ctx)` (`:174`); other failures add `:177` `Error reading rule` (state kept).
+- `:181-:191` reassign **all seven** model fields from the response, including `data.ID` (`:181`) and `data.ResourceID = types.Int64PointerValue(rule.ResourceID)` (`:189`) — but the assignment is guarded by `if rule.ResourceID != nil` (`:188-:190`), so a list item carrying `resourceId: null` leaves the state value untouched instead of nulling it.
+- No conditional sub-fetches (contrast `pangolin_resource` guards at `:618`/`:633`). `:193` `resp.State.Set`.
 
 ## Update flow (`:173-:199`)
 
@@ -63,11 +64,11 @@ Metadata `provider/resource_rule.go:43`, Schema `:47`, Configure `:103`, Create 
 - `:193` `Error updating rule`; `:197` `data.ID = state.ID`; `:198` `resp.State.Set`.
 - Note: `id` already carries `UseStateForUnknown()` (`:55`), which makes the manual `:197` redundant-but-harmless.
 
-## Delete flow (`:201-:214`)
+## Delete flow (`:224-:241`)
 
-- `:209` `err := r.client.DeleteRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())`; `:211` adds `Error deleting rule`.
+- `:232` `err := r.client.DeleteRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())`; `:238` adds `Error deleting rule`.
 - `DeleteResponse` in this framework version exposes only `State`/`Identity`/`Private`/`Diagnostics` (`terraform-plugin-framework@v1.19.0` `resource/delete.go:38-59`) — there is no `Delete()` opt-out helper. The framework itself clears state only when the handler added no error: `terraform-plugin-framework@v1.19.0` `internal/fwserver/server_deleteresource.go:127-129` ("No provider defined Delete errors detected, ensuring State and Private are cleared" → `deleteResp.State.RemoveResource(ctx)`).
-- Consequence: a 404 on an already-deleted rule is a hard error and Terraform keeps the resource; `internal/client/client.go` has no status special-case at all (grep `404` → zero hits).
+- Consequence now exploited: HTTP 404 arrives as `NotFoundError` (`internal/client/client.go:89-:91`), `Delete` branches on `client.IsNotFound` (`:234`) and returns with no diagnostic (`:236`), so the framework clears state; the `GetRule` scan miss (`internal/client/rule.go:65`) shares the same signal.
 
 ## ImportState (`:216-:249`)
 
@@ -82,7 +83,7 @@ Metadata `provider/resource_rule.go:43`, Schema `:47`, Configure `:103`, Create 
 - `Rule` struct `:9-17` keys: `ruleId` (`ID *int64` `:10`), `resourceId` (`ResourceID *int64` `:11`), `action` (`Action string` `:12`), `match` `:13`, `value` `:14`, `priority` `:15`, `enabled` `:16`.
 - Asymmetry: the five non-pointer fields carry **no** `omitempty`, so they always serialize (sending `""`/`0` for unset values); only the two `*int64` pointers are elided when nil.
 - `ListRules` decodes an anonymous wrapper at `:47-:49` with `Rules []Rule \`json:"rules"\`` (`:48`), unmarshal `:50`, `return out.Rules, err` `:51`. The API also returns `pagination`; the client drops it, so paging is unsupported.
-- `GetRule` (`:54`) emulates a singular GET: `ListRules` at `:55`, compare `if *rule.ID == ruleID` `:61`, return `&rule` `:62`, else `:65` error. `*rule.ID` is dereferenced with no nil check — a list item missing `ruleId` panics the provider.
+- `GetRule` (`:54`) emulates a singular GET: `ListRules` at `:55`, compare `if *rule.ID == ruleID` `:61`, return `&rule` `:62`, else `:65` `&NotFoundError{Body: "failed to get rule %d on resource %d"}` — the scan miss shares the transport's not-found signal. `*rule.ID` is dereferenced with no nil check — a list item missing `ruleId` panics the provider.
 - No custom `MarshalJSON`/`UnmarshalJSON` here (contrast `internal/client/resource.go:55-87`); `UpdateRule` does decode its response into `out` (`:37`) even though the provider discards it at `:189`.
 
 ## Endpoints vs spec
@@ -131,7 +132,7 @@ Metadata `provider/resource_rule.go:43`, Schema `:47`, Configure `:103`, Create 
 - Harness shapes (`terraform-plugin-testing@v1.16.0`): `TestCheckFunc` is `func(*terraform.State) error` (`helper/resource/testing.go:296`), `ImportStateIdFunc` is `func(*terraform.State) (string, error)` (`:303`); the identifier precedence is `ImportStateIdFunc` (`helper/resource/testing_new_import_state.go:69`) → `ImportStateId` (`:83`) → `resource.Primary.ID` (`:94`). State traversal is `State.Modules []*ModuleState` (`terraform/state.go:110`) → `ModuleState.Resources map[string]*ResourceState` (`:964`) → `ResourceState.Primary *InstanceState` (`:1328`) with `ID` (`:1450`) and `Attributes map[string]string` (`:1455`) — there is **no** `State.Resources` field.
 - `TestAccRule_Region` (`:70`) is create-only: `action = "DROP"` (`:85`), `match = "REGION"` (`:86`), `value = "021"` (`:87`), `priority = 2` (`:88`), `id` set (`:89`).
 - Fixtures: parents use `mode = "http"` (`:177`, `:230`) + `apply_rules = true` (`:180`, `:233`) with subdomains `test-rules` (`:178`) and `test-rules-region` (`:231`), both `domain_id = "local"` (`:179`, `:232`), org `test-tf` via `testOrgID`.
-- Still uncovered: no Delete step in any test; `TestAccRule_Region` is single-step; the `RequiresReplace` path (changing `resource_id`) is unexercised. **Tracked residual:** neither `TestCase` sets `CheckDestroy`, and a clean `CheckDestroy` is currently unimplementable because the transport has no 404 tolerance (`internal/client/client.go:64-:65` maps any non-2xx to `API error (%d): %s`) — destroy cannot assert removal without a hard error. Not a new defect; revisit once the transport tolerates 404.
+- Destroy is now covered: both `TestAccRule_Basic`/`TestAccRule_Region` set `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_rule", testAccCheckRuleGone)` (`provider/resource_rule_test.go:25`, `:81`), and `TestAccRule_Disappears` (`provider/resource_rule_disappears_test.go:44`) runs create → out-of-band delete during Check (`testAccDeleteOutOfBand` call `:61`) → `ExpectNonEmptyPlan` (`:63`) → recreate, with `CheckDestroy` at `:73`. Shared machinery: `testAccCheckGoneAfterDestroy` (`provider/test_utils_test.go:42`), `testAccDeleteOutOfBand` (`:65`); per-construct helpers `testAccDeleteRuleOutOfBand` (`resource_rule_disappears_test.go:16`), `testAccCheckRuleGone` (`:105`). Still uncovered: `TestAccRule_Region` is single-step and the `RequiresReplace` path (changing `resource_id`) is unexercised.
 - Shared fixtures (`provider/test_utils_test.go:12-:16`): org id `test-tf`, `testEmail` `admin@example.com`, `testPassword` `Passw0rd!`, API base `http://localhost:3003/v1` (comment `// Integration API port and prefix`).
 
 ## Docs vs code (`docs/resources/rule.md`)

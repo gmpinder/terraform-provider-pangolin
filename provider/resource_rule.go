@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var _ resource.Resource = &ruleResource{}
@@ -151,6 +152,28 @@ func (r *ruleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 	rule, err := r.client.GetRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The rule was deleted out-of-band, so drop it from state and let
+			// the next plan recreate it.
+			ids := map[string]any{
+				"rule_id":     data.ID.ValueInt64(),
+				"resource_id": data.ResourceID.ValueInt64(),
+			}
+			// Log the removal at warn level so users see why the rule vanished.
+			// The ids are also interpolated into the message, since some log
+			// sinks only surface the message text.
+			tflog.Warn(
+				ctx,
+				fmt.Sprintf(
+					"Rule %d of resource %d was deleted out-of-band, removing it from state",
+					data.ID.ValueInt64(),
+					data.ResourceID.ValueInt64(),
+				),
+				ids,
+			)
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Error reading rule", err.Error())
 		return
 	}
@@ -208,6 +231,10 @@ func (r *ruleResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 	err := r.client.DeleteRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The rule is already gone, which is the desired end state.
+			return
+		}
 		resp.Diagnostics.AddError("Error deleting rule", err.Error())
 		return
 	}

@@ -91,7 +91,7 @@ Metadata `provider/resource_resource.go:96`, Schema `:397`, Configure `:661`, Cr
 | `GetEmailWhiteList(resdID)` (param typo) | `:234` | `"/resource/%d/whitelist"` with `resdID` `:235` | `GET` `:236` |
 | `UpdateEmailWhitelist(resID, emailAddresses)` | `:261` | `"/resource/%d/whitelist"` `:262` | `POST` `:267` |
 
-No client function special-cases 404: `doRequest` (`internal/client/client.go:35`, `body any`) turns every non-2xx into `API error (%d): %s` at `internal/client/client.go:64-65`, and an envelope-level failure into `API failure: %s` at `:74`. Bearer auth set at `internal/client/client.go:50`; envelope struct `apiResponse` `:28-32` with keys `data` `:29`, `success` `:30`, `error` `:31`, `message` `:32`.
+The transport now special-cases 404: `doRequest` (`internal/client/client.go:60`, `body any`) returns `&NotFoundError{Status, Body}` on HTTP 404 (`internal/client/client.go:89-:91`), `API error (%d): %s` for other non-2xx (`:93-:95`), and `API failure: %s` for envelope-level failure (`:102-:104`); `NotFoundError` (`:39-:45`) and `IsNotFound` (`:55-:58`) let callers branch on "not found" instead of matching text. Bearer auth set at `internal/client/client.go:75`; envelope struct `apiResponse` `:29-:33` with keys `data` `:30`, `success` `:31`, `error` `:32`, `message` `:33`.
 
 ## Wire keys (`internal/client/resource.go`)
 
@@ -115,7 +115,7 @@ No client function special-cases 404: `doRequest` (`internal/client/client.go:35
 
 ## Read flow (`provider/resource_resource.go:584-674`)
 
-- `:885` `GetResource(data.ID.ValueInt64())`; error `Error reading resource` at `:887`.
+- `:886` `GetResource(data.ID.ValueInt64())`; a `client.IsNotFound` branch (`:888`) warns "Resource %d was deleted out-of-band, removing it from state" (`:897-:904`) and removes state (`:905`); other failures add `Error reading resource` at `:908`.
 - 20 model assignments from the response at `:891-910` — now includes `data.Mode = ...res.Mode` at `:899`; still never `Headers`, `EmailWhiteList`, `Roles`, or `Users`.
 - `:912` `if data.EmailWhitelistEnabled.ValueBool()`: fetch + `error reading email whitelist` at `:915`, `types.ListValueFrom(ctx, types.StringType, emails)` at `:917`, assign `data.EmailWhiteList` at `:922`.
 - `:927` `if data.Sso.ValueBool()` wraps both list fetches: users `:928` `GetResourceUsers(*res.ID)`, error `error getting user list` `:930`, list build `:932`, assign `:937`; roles `:941` `GetResourceRoles(*res.ID)`, error also titled `error getting user list` at `:943` (copy-paste label), `ListValueFrom(..., types.Int64Type, roles)` `:945`, assign `:950`.
@@ -129,7 +129,7 @@ No client function special-cases 404: `doRequest` (`internal/client/client.go:35
 
 ## Delete and ImportState
 
-- Delete: `:1082` `DeleteResource(data.ID.ValueInt64())`; any failure adds `Error deleting resource` at `:1084`; not idempotent.
+- Delete: `:1103` `DeleteResource(data.ID.ValueInt64())`; a `client.IsNotFound` branch returns quietly (`:1105-:1107`); other failures add `Error deleting resource` at `:1109`.
 - ImportState at `:1089`: `strconv.ParseInt(req.ID, 10, 64)` on a bare integer at `:1090`; on failure `AddError(` at `:1092` with title `Unexpected Import Identifier` and message `Expected id to be an integer. Got: %q`; sets only `path.Root("id")` at `:1099` — no GET, no other attribute seeded.
 
 ## UpgradeState (`provider/resource_resource.go:1102-1161`)
@@ -152,7 +152,7 @@ Ten `TestAccResource_*` functions, all gated on `TF_ACC`. Every fixture now sets
 - `TestAccResource_VNC` `:251` (guard `:252-254`): asserts `mode vnc` `:265` — **create-only**.
 - `TestAccResource_Inference` `:277` (guard `:278-280`): asserts `mode inference` `:291` — **create-only**.
 - Config builders: `Basic` `:303`, `Updated` `:320`, `TCPNonHTTP(port)` `:342`, `TCPNonHTTPUpdated(port)` `:359`, `UDPNonHTTP(port)` `:378`, `UDPNonHTTPUpdated(port)` `:395`, `WithEmailWhitelist` `:412`, `...Updated` `:432`, `WithHeaders` `:452`, `WithRoles` `:481`, `...Updated` `:507`, `SSH` `:526`, `RDP` `:544`, `VNC` `:562`, `Inference` `:580`; the roles builder declares a sibling `pangolin_role` with `org_id` at `:489`.
-- No fixture sets `users`; no test covers `Delete`, `ImportState`, or the `UpgradeState` V0→V1 path; the four new-mode tests (SSH/RDP/VNC/Inference) and `WithHeaders` are create-only, so the `RequiresReplace` path and a Read round-trip for those modes are uncovered.
+- No fixture sets `users`; no test covers `ImportState` or the `UpgradeState` V0→V1 path; `Delete` is now covered by `TestAccResource_Disappears` (`provider/resource_resource_test.go:289`) with `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_resource", testAccCheckResourceGone)` (`:318`); the four new-mode tests (SSH/RDP/VNC/Inference) and `WithHeaders` are create-only, so the `RequiresReplace` path and a Read round-trip for those modes are uncovered.
 - Fixtures (`provider/test_utils_test.go`): `testOrgID = "test-tf"` `:12`, `testEmail = "admin@example.com"` `:14`, `testPassword = "Passw0rd!"` `:15`, `testURL = "http://localhost:3003/v1"` `:16` (comment `// Integration API port and prefix`); factories map `:20`; `testAccPreCheck` `:25` pings `client.NewClient(testURL, testToken)` `:27` via `ListSites(testOrgID)` `:28`.
 
 ## Docs vs code (`docs/resources/resource.md`)

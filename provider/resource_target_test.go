@@ -3,8 +3,10 @@ package provider
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"testing"
 
+	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
@@ -34,6 +36,110 @@ func TestAccTarget_Basic(t *testing.T) {
 			},
 		},
 	})
+}
+
+// testAccDeleteTargetOutOfBand issues the DELETE a non-Terraform actor would
+// issue for the target held in state: the target's own id.
+func testAccDeleteTargetOutOfBand(id string, attributes map[string]string) error {
+	own, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return fmt.Errorf("target id %q is not an integer", id)
+	}
+
+	return client.NewClient(testURL, testToken).DeleteTarget(own)
+}
+
+// testAccTargetDisappearsChecks asserts the target's attributes. The out-of-band
+// delete is added only by the step that expects a non-empty plan afterwards.
+func testAccTargetDisappearsChecks() resource.TestCheckFunc {
+	return resource.ComposeAggregateTestCheckFunc(
+		resource.TestCheckResourceAttr("pangolin_target.test", "ip", "10.0.0.1"),
+		resource.TestCheckResourceAttr("pangolin_target.test", "port", "80"),
+		resource.TestCheckResourceAttrSet("pangolin_target.test", "id"),
+	)
+}
+
+// The out-of-band delete proves Read removes state and that CheckDestroy must
+// tolerate a DELETE answering 404.
+func TestAccTarget_Disappears(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create and Read testing
+				// The out-of-band delete during Check makes this step's final
+				// plan non-empty: the target must be recreated. Disappears
+				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
+				Config: testAccTargetConfigDisappears(),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					testAccTargetDisappearsChecks(),
+					testAccDeleteOutOfBand("pangolin_target", "pangolin_target.test", testAccDeleteTargetOutOfBand),
+				),
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				// Recreate the target the out-of-band delete removed.
+				Config: testAccTargetConfigDisappears(),
+				Check:  testAccTargetDisappearsChecks(),
+			},
+		},
+		// Destroy testing: the target must be verifiably absent from the API
+		// afterwards, and a second DELETE answering 404 must not fail.
+		CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_target", testAccCheckTargetGone),
+	})
+}
+
+func testAccTargetConfigDisappears() string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id    = %[3]q
+    name      = "target-disappears-app"
+    mode      = "http"
+    subdomain = "target-disappears"
+    domain_id = "local"
+}
+
+resource "pangolin_site" "test" {
+    name = "test"
+    org_id = %[3]q
+}
+
+resource "pangolin_target" "test" {
+    resource_id = pangolin_resource.test.id
+    site_id     = pangolin_site.test.id
+    ip          = %[4]q
+    port        = %[5]d
+    enabled     = true
+}
+`, testURL, testToken, testOrgID, "10.0.0.1", 80)
+}
+
+// testAccCheckTargetGone asks the API for the target and returns nil only when the
+// lookup answers not-found, proving destroy actually removed it.
+func testAccCheckTargetGone(id string, attributes map[string]string) error {
+	own, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return fmt.Errorf("target id %q is not an integer", id)
+	}
+
+	c := client.NewClient(testURL, testToken)
+	if _, err := c.GetTarget(own); err == nil {
+		return fmt.Errorf("target %q still exists on the API", id)
+	} else if !client.IsNotFound(err) {
+		return err
+	}
+
+	return nil
 }
 
 func testAccTargetConfig(ip string, port int) string {

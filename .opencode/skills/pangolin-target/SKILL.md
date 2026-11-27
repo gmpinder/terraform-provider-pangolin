@@ -30,7 +30,7 @@ Required children: `hostname` (String), `port` (Int32, 1–65535). Optional: `en
 
 - **Read corrupts `health_check.enabled`**: the health-check block is rebuilt from `target.Enabled` — the top-level target's enabled flag — instead of the health-check's own field (`provider/resource_target.go:389`). Create and Update use the correct field, so `health_check.enabled` flips on the first re-read after you set it.
 - `health_check` is only rebuilt from the API when both the hostname and port come back non-null (`provider/resource_target.go:387-388`); otherwise the block in the plan is echoed back. The `headers` sub-block has an additional non-null guard (`:405`), so absent headers stay null.
-- No 404 tolerance: a missing target fails `Read` (no state removal) and `Delete` is not idempotent — any error becomes a hard failure.
+- 404 tolerance now present: a missing target removes state from `Read` with a `tflog.Warn` ("Target %d of resource %d was deleted out-of-band, removing it from state", `provider/resource_target.go:371-:390`) and `Delete` returns quietly on not-found (`:534`); other errors still hard-fail.
 - `Update` discards the server response and re-applies only `id`; every other attribute comes from the plan, so create and read can disagree.
 - Import seeds only `id`; the follow-up `Read` must populate the other required attributes.
 

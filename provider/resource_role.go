@@ -14,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 var _ resource.Resource = &roleResource{}
@@ -116,6 +117,28 @@ func (r *roleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 
 	role, err := r.client.GetRole(data.OrgID.ValueString(), int(data.ID.ValueInt64()))
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The role was deleted out-of-band, so drop it from state and let
+			// the next plan recreate it.
+			ids := map[string]any{
+				"role_id": data.ID.ValueInt64(),
+				"org_id":  data.OrgID.ValueString(),
+			}
+			// Log the removal at warn level so users see why the role vanished.
+			// The ids are also interpolated into the message, since some log
+			// sinks only surface the message text.
+			tflog.Warn(
+				ctx,
+				fmt.Sprintf(
+					"Role %d of org %s was deleted out-of-band, removing it from state",
+					data.ID.ValueInt64(),
+					data.OrgID.ValueString(),
+				),
+				ids,
+			)
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("Error reading role", err.Error())
 		return
 	}
@@ -160,6 +183,10 @@ func (r *roleResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 	err := r.client.DeleteRole(data.OrgID.ValueString(), int(data.ID.ValueInt64()))
 	if err != nil {
+		if client.IsNotFound(err) {
+			// The role is already gone, which is the desired end state.
+			return
+		}
 		resp.Diagnostics.AddError("Error deleting role", err.Error())
 		return
 	}

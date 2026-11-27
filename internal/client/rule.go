@@ -62,7 +62,7 @@ func (c *Client) GetRule(resourceID int64, ruleID int64) (*Rule, error) {
 			return &rule, nil
 		}
 	}
-	return nil, fmt.Errorf("failed to get rule %d on resource %d", ruleID, resourceID)
+	return nil, &NotFoundError{Body: fmt.Sprintf("failed to get rule %d on resource %d", ruleID, resourceID)}
 }
 
 func (c *Client) DeleteRule(resourceID int64, ruleID int64) error {

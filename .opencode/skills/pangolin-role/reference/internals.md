@@ -58,15 +58,15 @@ The DELETE always sends `{"roleId": "2"}` (string value) reassigning users of th
 
 ## Read behavior on missing role
 
-Hard failure; no state removal. `provider/resource_role.go:118-121` adds title `"Error reading role"` with `err.Error()`. The error comes from `doRequest`, `internal/client/client.go:64-66`:
+State removal, not hard failure. `provider/resource_role.go:120` branches on `client.IsNotFound(err)`: `tflog.Warn` "Role %d of org %s was deleted out-of-band, removing it from state" (`:130-138`, message at `:133`, structured ids `role_id`/`org_id`) then `resp.State.RemoveResource(ctx)` (`:139`). Only other failures add title `"Error reading role"` (`:142`). The signal comes from `doRequest`, `internal/client/client.go:89-91`:
 
 ```go
-if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-    return nil, fmt.Errorf("API error (%d): %s", resp.StatusCode, string(respBody))
+if resp.StatusCode == 404 {
+    return nil, &NotFoundError{Status: resp.StatusCode, Body: string(respBody)}
 }
 ```
 
-A 404 therefore yields message `API error (404): <body>`. Even a 2xx with envelope `success:false` fails at `internal/client/client.go:73-75`: `return nil, fmt.Errorf("API failure: %s", apiResp.Message)`. No branch can distinguish "not found".
+`NotFoundError` (`internal/client/client.go:39-45`) and `IsNotFound` (`:55-58`) distinguish "not found" without text matching; other non-2xx still yield `API error (%d): %s` (`:93-95`) and envelope failure `API failure: %s` (`:102-104`).
 
 ## ImportState (`provider/resource_role.go:168-191`)
 
@@ -83,7 +83,7 @@ A 404 therefore yields message `API error (404): <body>`. Even a 2xx with envelo
 
 ## Delete idempotency
 
-Not idempotent: `provider/resource_role.go:161-165` turns any client error (including non-2xx on an already-deleted role) into a fatal diagnostic. No 404-tolerance or `ClearErrors()` path exists.
+Idempotent for not-found: `provider/resource_role.go:186-188` returns quietly on `client.IsNotFound(err)`; other failures add `Error deleting role` (`:190`).
 
 ## Other behaviors / bugs
 
@@ -98,7 +98,7 @@ Not idempotent: `provider/resource_role.go:161-165` turns any client error (incl
 - Single test `TestAccRole_Basic` at `:10-35`; `PreCheck: testAccPreCheck(t)` at `:12` — defined in `provider/test_utils_test.go:25-32`, which `t.Fatalf("API unreachable or invalid credentials: %v", err)` (`:30`) on a failed `ListSites` probe (`:28`). No explicit `TF_ACC` skip line in this file.
 - Step 1 ("Create and Read testing", comment `:15`): asserts `name` = `Test Role` (`:19`), `description` = `Test Description` (`:20`), `id` set (`:21`) on `pangolin_role.test`.
 - Step 2 ("Update and Read testing", comment `:24`): asserts `name` = `Updated Role` (`:28`), `description` = `Updated Description` (`:29`); no `id` re-check.
-- No import step; no `org_id` change (RequiresReplace path untested); comment at `:32`: `// Delete testing automatically occurs in TestCase`.
+- No import step; no `org_id` change (RequiresReplace path untested); destroy is now asserted: `TestAccRole_Disappears` (`:89`) with out-of-band delete via `testAccDeleteOutOfBand` (`:105`) and `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_role", testAccCheckRoleGone)` (`:118`).
 - Config helper `testAccRoleConfig(name, description string)` at `:37-50`: declares only a `provider "pangolin"` block (`:39-42`, `base_url = %[1]q`, `token = %[2]q`) and the role under test (`:44-48`, `org_id = %[3]q`, `name = %[4]q`, `description = %[5]q`), formatted with `testURL, testToken, testOrgID` (`:49`). Constants `testOrgID = "test-tf"` (`provider/test_utils_test.go:12`), `testURL = "http://localhost:3003/v1"` (`:16`).
 
 ## Docs vs code (`docs/resources/role.md`)

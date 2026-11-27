@@ -65,8 +65,8 @@ Split on `/`, exactly 2 non-empty parts required (`provider/resource_site.go:288
 ## Other behaviors
 
 - `Update` sends only `name` (+ `nice_id` if non-null) (`provider/resource_site.go:253-259`) and discards the update response (`:261`).
-- `Delete` errors on API failure, no 404 tolerance (`:279-283`).
-- No acceptance test directly covers `pangolin_site`; `TestAccSiteResource_Basic` (`provider/resource_site_resource_test.go:11`) tests `pangolin_site_resource` and only uses a site as fixture (`:49-52`); sites also appear in `provider/resource_target_test.go:55`.
+- `Delete` returns quietly on not-found (`client.IsNotFound` at `:304-:306`); other failures add `Error deleting site` (`:309`). Read's `client.IsNotFound` branch (`:228`) warns "Site %d under org %s was deleted out-of-band, removing it from state" (`:238-:246`) and removes state (`:247`).
+- `pangolin_site` now has its first test file, `provider/resource_site_test.go`: `TestAccSite_Disappears` (`:38`) with an out-of-band delete during Check (`testAccDeleteOutOfBand` call `:55`) and `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_site", testAccCheckSiteGone)` (`:69`); helpers `testAccDeleteSiteOutOfBand` (`:15`), `testAccCheckSiteGone` (`:89`).
 
 ## Docs vs code (`docs/resources/site.md`)
 
