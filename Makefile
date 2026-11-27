@@ -1,4 +1,4 @@
-.PHONY: test-env-up test-env-down test-env-clean test-acc docs
+.PHONY: test-env-up test-env-down test-env-clean test-acc test-acc-one test-acc-debug docs
 
 # Start the test environment for manual setup
 test-env-up:
@@ -30,6 +30,16 @@ test-reset:
 # Run Acceptance Tests (requires gold DB and env vars)
 test-acc: test-reset
 	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 go test -v ./provider/...
+
+# Run one acceptance test by name, with a cache-busting re-run and an explicit
+# timeout.
+# Usage: make test-acc-one TEST=TestAccRule_Basic
+test-acc-one: test-reset
+	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
+
+# Usage: make test-acc-debug TEST=TestAccRule_Basic
+test-acc-debug: test-reset
+	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
 
 # Generate documentation
 docs:
