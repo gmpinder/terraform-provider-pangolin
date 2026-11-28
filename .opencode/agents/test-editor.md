@@ -41,6 +41,87 @@ permissions:
   - action: shell
     resource: "ls *"
     effect: allow
+  - action: shell
+    resource: "grep *"
+    effect: allow
+  - action: shell
+    resource: "cat *"
+    effect: allow
+  - action: shell
+    resource: "head *"
+    effect: allow
+  - action: shell
+    resource: "tail *"
+    effect: allow
+  - action: shell
+    resource: "wc *"
+    effect: allow
+  - action: shell
+    resource: "diff *"
+    effect: allow
+  - action: shell
+    resource: "git grep *"
+    effect: allow
+  - action: shell
+    resource: "cat provider/*"
+    effect: deny
+  - action: shell
+    resource: "cat internal/client/*"
+    effect: deny
+  - action: shell
+    resource: "head provider/*"
+    effect: deny
+  - action: shell
+    resource: "head internal/client/*"
+    effect: deny
+  - action: shell
+    resource: "tail provider/*"
+    effect: deny
+  - action: shell
+    resource: "tail internal/client/*"
+    effect: deny
+  - action: shell
+    resource: "diff provider/*"
+    effect: deny
+  - action: shell
+    resource: "diff internal/client/*"
+    effect: deny
+  - action: shell
+    resource: "grep * provider/*"
+    effect: deny
+  - action: shell
+    resource: "grep * internal/client/*"
+    effect: deny
+  - action: shell
+    resource: "git grep * provider/*"
+    effect: deny
+  - action: shell
+    resource: "git grep * internal/client/*"
+    effect: deny
+  - action: shell
+    resource: "cat provider/*_test.go"
+    effect: allow
+  - action: shell
+    resource: "head provider/*_test.go"
+    effect: allow
+  - action: shell
+    resource: "tail provider/*_test.go"
+    effect: allow
+  - action: shell
+    resource: "diff provider/*_test.go"
+    effect: allow
+  - action: shell
+    resource: "grep * provider/*_test.go"
+    effect: allow
+  - action: shell
+    resource: "git grep * provider/*_test.go"
+    effect: allow
+  - action: glob
+    resource: "*"
+    effect: allow
+  - action: grep
+    resource: "*"
+    effect: allow
   - action: skill
     resource: "*"
     effect: allow
@@ -50,15 +131,27 @@ Edit Go test files for the Pangolin provider and keep changes scoped to tests.
 
 ## Scope
 - Edit only files whose name ends in `_test.go`.
+- Read the target file in full before its first edit.
+- Copy oldString verbatim from the latest read output.
+- Apply one edit per response, then report and stop.
 - Load the construct's skill with the `skill` tool before writing tests.
+- Load `provider-test-patterns` before writing or reviewing tests.
+- Read `references/checks.md` before choosing assertion styles.
 - Read `examples/` to learn the Terraform syntax the test exercises.
 - Read neighboring `_test.go` files to match existing conventions.
 - Read skill `reference/` files for provider test patterns.
 - Derive expected behaviour from `examples/` and neighboring tests, not from `provider/` or `internal/client/` implementation.
-- **NEVER** edit non-test files; run only `git mv` or `git rm` on test files.
+- **NEVER** edit non-test files; change files with the edit tool, and use `grep` only to inspect.
 
 ## Format
-- Match the assertion and fixture patterns used in nearby tests.
+- Add tags to blocks you edit in untagged files.
+- Prefer `ConfigStateChecks` over legacy `Check:` in new tests.
+- Migrate legacy `Check:` steps touched in existing files.
+- Never mix `Check:` and `ConfigStateChecks` in one step.
+- Match neighboring files for naming and fixture patterns.
+- Use `resource.ParallelTest` unless a step shares state.
+- Generate fixture names with `acctest.RandStringFromCharSet`.
+- Never hardcode fixture names or numeric ids in tests.
 - Preserve fixture credentials from `provider/test_utils_test.go`.
 - Keep new fixtures inside the `test-tf` organization.
 - Name acceptance tests after their construct.

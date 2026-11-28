@@ -13,6 +13,7 @@ Manages a rule for a resource. Rules are imported with the identifier `resource_
 ## Example Usage
 
 ```terraform
+# Rule that DROPs requests matching a CIDR range on an HTTP resource.
 resource "pangolin_rule" "example" {
   resource_id = pangolin_resource.example.id
   action      = "DROP"
@@ -32,6 +33,7 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# Disabled rule: stored and skipped at evaluation time (enabled = false).
 resource "pangolin_rule" "example" {
   resource_id = pangolin_resource.example.id
   action      = "ACCEPT"

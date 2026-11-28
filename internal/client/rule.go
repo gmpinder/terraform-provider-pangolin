@@ -16,6 +16,10 @@ type Rule struct {
 	Enabled    bool   `json:"enabled"`
 }
 
+// RULE_PAGE_SIZE is the page size ListRules requests; exported so test
+// packages can mirror it without drift.
+const RULE_PAGE_SIZE = 100
+
 func (c *Client) CreateRule(resourceID int64, rule *Rule) (*Rule, error) {
 	path := fmt.Sprintf("/resource/%d/rule", resourceID)
 	data, err := c.doRequest("PUT", path, rule)
@@ -38,17 +42,50 @@ func (c *Client) UpdateRule(resourceID int64, ruleID int64, rule *Rule) (*Rule, 
 	return &out, err
 }
 
+// ListRules fetches every rule of a resource via GET /resource/{resourceId}/rules.
+// The endpoint paginates with optional string query params limit (default "1000")
+// and offset (default "0"), so a single request only returns the first page;
+// loop with explicit limit/offset until a page comes back empty. Advance the
+// offset by the number of items the page actually returned, not by the
+// requested page size: a server-side clamp of limit below the requested size
+// would otherwise skip items. Terminate only on an empty page.
 func (c *Client) ListRules(resourceID int64) ([]Rule, error) {
 	path := fmt.Sprintf("/resource/%d/rules", resourceID)
-	data, err := c.doRequest("GET", path, nil)
-	if err != nil {
-		return nil, err
+
+	var rules []Rule
+	seen := 0
+	var prevData []byte
+	for {
+		query := fmt.Sprintf("%s?limit=%d&offset=%d", path, RULE_PAGE_SIZE, seen)
+		data, err := c.doRequest("GET", query, nil)
+		if err != nil {
+			return nil, err
+		}
+		// A supported Pangolin version that ignores the offset param would
+		// return the same page every time; fail loudly rather than loop
+		// unbounded and accumulate duplicates.
+		if seen > 0 && string(data) == string(prevData) {
+			return nil, fmt.Errorf("rules endpoint ignored the offset param")
+		}
+		var page struct {
+			Rules []Rule `json:"rules"`
+		}
+		err = json.Unmarshal(data, &page)
+		if err != nil {
+			return nil, err
+		}
+		if len(page.Rules) == 0 {
+			break
+		}
+		// Terminate only on an empty page, never on a short page: a server-side
+		// clamp of limit below the requested page size would otherwise truncate.
+		// The offset advances by the items actually returned, so a short page
+		// that is not empty is still followed by another request.
+		rules = append(rules, page.Rules...)
+		seen += len(page.Rules)
+		prevData = data
 	}
-	var out struct {
-		Rules []Rule `json:"rules"`
-	}
-	err = json.Unmarshal(data, &out)
-	return out.Rules, err
+	return rules, nil
 }
 
 func (c *Client) GetRule(resourceID int64, ruleID int64) (*Rule, error) {
@@ -58,7 +95,7 @@ func (c *Client) GetRule(resourceID int64, ruleID int64) (*Rule, error) {
 	}
 
 	for _, rule := range rules {
-		if *rule.ID == ruleID {
+		if rule.ID != nil && *rule.ID == ruleID {
 			return &rule, nil
 		}
 	}

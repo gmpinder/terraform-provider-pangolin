@@ -1,6 +1,6 @@
 ---
 name: pangolin-site
-description: Terraform `resource "pangolin_site"` — `resource_site.go`, `nice_id` bug, `Error reading role`.
+description: Terraform `resource "pangolin_site"` — `resource_site.go`, `nice_id` bug, `Error reading site`.
 metadata:
   provider-object: pangolin_site (resource form)
 ---
@@ -25,7 +25,7 @@ Manages a Pangolin site. Implemented in `provider/resource_site.go`, registered 
 
 ## Pitfalls
 
-- `Read` failures are reported under the title `Error reading role` (copy-paste artifact).
+- `Read` failures are reported under the title `Error reading site` (`provider/resource_site.go:250`) — the earlier `Error reading role` copy-paste artifact is fixed.
 - Import error messages mention `role_id` where a numeric site id is actually required.
 - A failed post-create `nice_id` update adds a diagnostic but does not abort the create.
 - `type` has no documentation text in the schema and its default/`OneOf`/`RequiresReplace` constraints never appear in generated docs.

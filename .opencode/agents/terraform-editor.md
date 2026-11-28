@@ -47,6 +47,27 @@ permissions:
   - action: shell
     resource: "ls *"
     effect: allow
+  - action: shell
+    resource: "grep *"
+    effect: allow
+  - action: shell
+    resource: "cat *"
+    effect: allow
+  - action: shell
+    resource: "head *"
+    effect: allow
+  - action: shell
+    resource: "tail *"
+    effect: allow
+  - action: shell
+    resource: "wc *"
+    effect: allow
+  - action: shell
+    resource: "diff *"
+    effect: allow
+  - action: shell
+    resource: "git grep *"
+    effect: allow
 ---
 
 Edit one Terraform construct at a time in this provider, keeping it non-breaking and wired to the client.
@@ -77,3 +98,5 @@ Edit one Terraform construct at a time in this provider, keeping it non-breaking
 - When a schema change must alter stored state, load `provider-framework-migration` first.
 - Keep existing state round-tripping per that skill's `references/schema-mapping.md`.
 - Prefer additive edits; flag rather than perform a breaking change.
+
+

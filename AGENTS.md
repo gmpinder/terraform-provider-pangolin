@@ -11,6 +11,15 @@ Go provider for the Pangolin Integration API, built on the Terraform Plugin Fram
 - It sends Bearer auth and unwraps the `{data,success,error,message}` envelope.
 - Register each construct in `provider/provider.go` via `Resources()` or `DataSources()`.
 
+## Editing Go
+
+- Go indents with tabs; copy them verbatim into oldString.
+- Expect gofmt to pad alignment with spaces after tabs.
+- Include surrounding code lines to make oldString unique.
+- Make surgical edits; NEVER rewrite whole files.
+- Never leave empty comment lines in edited files.
+- Run `gofmt -w` on every Go file you edit before finishing.
+
 ## Commands
 
 - Regenerate docs with `make docs`; edit `examples/` and schema descriptions.

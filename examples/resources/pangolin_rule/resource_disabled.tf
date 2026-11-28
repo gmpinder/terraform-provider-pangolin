@@ -1,3 +1,4 @@
+# Disabled rule: stored and skipped at evaluation time (enabled = false).
 resource "pangolin_rule" "example" {
   resource_id = pangolin_resource.example.id
   action      = "ACCEPT"

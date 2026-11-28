@@ -13,6 +13,7 @@ Manages an app-style resource (HTTP/TCP/UDP).
 ## Example Usage
 
 ```terraform
+# HTTP app resource (`mode = "http"`).
 resource "pangolin_resource" "example" {
   org_id    = "your-org-id"
   name      = "Example App Resource"
@@ -23,6 +24,7 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# Inference endpoint resource.
 resource "pangolin_resource" "example" {
   org_id    = "your-org-id"
   name      = "Example Inference Resource"
@@ -33,6 +35,7 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# Raw TCP proxy resource: forwards to `proxy_port` instead of serving an app.
 resource "pangolin_resource" "example" {
   org_id                 = "your-org-id"
   name                   = "Example Raw TCP Resource"
@@ -44,6 +47,7 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# RDP session resource.
 resource "pangolin_resource" "example" {
   org_id    = "your-org-id"
   name      = "Example RDP Resource"
@@ -54,6 +58,7 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# SSH tunnel resource.
 resource "pangolin_resource" "example" {
   org_id    = "your-org-id"
   name      = "Example SSH Resource"
@@ -64,6 +69,7 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# Raw UDP proxy resource.
 resource "pangolin_resource" "example" {
   org_id     = "your-org-id"
   name       = "Example Raw UDP Resource"
@@ -73,6 +79,7 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# VNC session resource.
 resource "pangolin_resource" "example" {
   org_id    = "your-org-id"
   name      = "Example VNC Resource"

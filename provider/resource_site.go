@@ -247,7 +247,7 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("Error reading role", err.Error())
+		resp.Diagnostics.AddError("Error reading site", err.Error())
 		return
 	}
 

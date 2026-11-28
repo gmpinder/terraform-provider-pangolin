@@ -30,8 +30,8 @@ No `SearchBlock`, `filters`, validators, defaults, or sensitive flags anywhere i
 - `:77` `roles, err := d.client.ListRoles(data.OrgID.ValueString())` — the only client call this data source makes.
 - `:78-81` failure wrap: title `"Error listing roles"`, message `err.Error()`.
 - Envelope, outer layer: `doRequest` unmarshals `{ "data": ... }` — struct at `internal/client/client.go:28-33`, unmarshal at `:68-71`, returns `apiResp.Data` at `:77`.
-- Envelope, inner layer: anonymous wrapper `struct { Roles []Role `json:"roles"` }` at `internal/client/role.go:69-71` (field at `:70`), unmarshal at `:72`, `return wrapper.Roles, err` at `:73`.
-- `ListRoles` request: `GET /org/%s/roles` (plural, org-scoped) — `internal/client/role.go:63-65` (path `fmt.Sprintf` at `:64`, `doRequest("GET", path, nil)` at `:65`).
+- Envelope, inner layer: anonymous wrapper `struct { Roles []Role `json:"roles"` }` at `internal/client/role.go:118-120` (field at `:119`), unmarshal at `:121`, `return wrapper.Roles, err` at `:122`.
+- `ListRoles` request: `GET /org/%s/roles` (plural, org-scoped) — `internal/client/role.go:112-114` (path `fmt.Sprintf` at `:113`, `doRequest("GET", path, nil)` at `:114`).
 - Match loop `:83-90`: `for _, r := range roles` (`:83`); `if r.Name == data.Name.ValueString()` (`:84`) — Go `==`, exact and case-sensitive; on hit sets `data.ID = types.Int64Value(int64(r.ID))` (`:85`), `data.Description = types.StringValue(r.Description)` (`:86`), `resp.State.Set` at `:87`, then `return` at `:89` — first match wins, no ambiguity diagnostic.
 - `data.OrgID`/`data.Name` are never re-set after the match; they pass through from `req.Config.Get` (`:73`).
 - No-match: `:92` `AddError("Role not found", fmt.Sprintf("Could not find role with name %q in organization %q", data.Name.ValueString(), data.OrgID.ValueString()))`.
@@ -75,4 +75,4 @@ Same generic path as every other object: `internal/client/client.go:64-66` conve
 - First-wins duplicate handling with no diagnostic (`:88`+`:89`).
 - Org-scoped here (`GET /org/{org}/roles`) while the resource's Read/Update/Delete are bare `/role/{id}` — different path families for the same logical object.
 - `Configure` body is boilerplate-identical to the resource's (`resource_role.go:71-83`) — normal framework pattern.
-- Related client-side quirk, not on this object's path: `DeleteRole`'s hardcoded `"roleId": "2"` workaround (`internal/client/role.go:54-58`).
+- Related client-side behavior, not on this object's path: `DeleteRole` (`internal/client/role.go:52-:110`) resolves its replacement per-org — `ListRoles(orgID)` at `:57`, prefers `Member` then `Guest` by name (`:71-:85`), falls back to the lowest `roleId` excluding `Owner` and `Admin` (`:86-:97`), fails loudly if none (`:99`), and sends the resolved id as a JSON integer (`"roleId": replacementID` `:106`); the old hardcoded `"roleId": "2"` string is gone.

@@ -1,3 +1,4 @@
+# Raw TCP proxy resource: forwards to `proxy_port` instead of serving an app.
 resource "pangolin_resource" "example" {
   org_id                 = "your-org-id"
   name                   = "Example Raw TCP Resource"

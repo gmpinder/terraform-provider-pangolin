@@ -4,30 +4,30 @@ All citations are workspace-relative `path:line`.
 
 ## Registration and TypeName
 
-- TypeName built at `provider/resource_site.go:47-49`: `resp.TypeName = req.ProviderTypeName + "_site"`; provider TypeName is `pangolin` (`provider/provider.go:33`).
-- Factory `NewSiteResource` at `provider/resource_site.go:26-28`; struct `siteResource` holds `client *client.Client` (`provider/resource_site.go:30-32`); registered in `Resources()` at `provider/provider.go:88`.
-- `Configure` casts `req.ProviderData` to `*client.Client`; mismatched type yields `Unexpected Resource Configure Type` / `Expected *client.Client, got: %T` (`provider/resource_site.go:142-154`).
+- TypeName built at `provider/resource_site.go:48-50`: `resp.TypeName = req.ProviderTypeName + "_site"`; provider TypeName is `pangolin` (`provider/provider.go:33`).
+- Factory `NewSiteResource` at `provider/resource_site.go:27-29`; struct `siteResource` holds `client *client.Client` (`provider/resource_site.go:31-33`); registered in `Resources()` at `provider/provider.go:88`.
+- `Configure` casts `req.ProviderData` to `*client.Client`; mismatched type yields `Unexpected Resource Configure Type` / `Expected *client.Client, got: %T` (`provider/resource_site.go:143-155`).
 
-## Attribute table (schema `provider/resource_site.go:51-140`)
+## Attribute table (schema `provider/resource_site.go:52-141`)
 
 | tfsdk | Go field | Type | Notes |
 |---|---|---|---|
-| `id` | `ID` | `schema.Int64Attribute` (`:55`) | Computed only; `UseStateForUnknown` (`:58-60`) |
-| `org_id` | `OrgID` | String (`:64`) | Required; `RequiresReplace` (`:67-69`) |
-| `name` | `Name` | String (`:71`) | Required; `LengthBetween(1,255)` (`:74-76`) |
-| `nice_id` | `NiceId` | String (`:78`) | Optional+Computed; `Regex: "^[a-z0-9-]$"` (`:83`) — single-char class, missing `+`, likely a provider bug; `UseStateForUnknown` (`:85-87`) |
-| `type` | `Type` | String (`:89`) | Optional+Computed; `Default: StaticString("newt")` (`:92`); `OneOf(newt,wireguard,local)` (`:93-95`); `RequiresReplace` (`:96-98`); no `MarkdownDescription` (`:89`) |
-| `newt_id` | `NewtID` | String (`:102`) | read-only Computed |
-| `pub_key` | `PubKey` | String (`:109`) | read-only Computed |
-| `newt_secret` | `NewtSecret` | String (`:116`) | read-only Computed; `Sensitive: true` (`:118`) |
-| `address` | `Address` | String (`:124`) | read-only Computed |
-| `subnet` | `Subnet` | String (`:131`) | read-only Computed |
+| `id` | `ID` | `schema.Int64Attribute` (`:56`) | Computed only; `UseStateForUnknown` (`:59-61`) |
+| `org_id` | `OrgID` | String (`:65`) | Required; `RequiresReplace` (`:68-70`) |
+| `name` | `Name` | String (`:72`) | Required; `LengthBetween(1,255)` (`:75-77`) |
+| `nice_id` | `NiceId` | String (`:79`) | Optional+Computed; `Regex: "^[a-z0-9-]$"` (`:84`) — single-char class, missing `+`, likely a provider bug; `UseStateForUnknown` (`:86-88`) |
+| `type` | `Type` | String (`:90`) | Optional+Computed; `Default: StaticString("newt")` (`:93`); `OneOf(newt,wireguard,local)` (`:94-96`); `RequiresReplace` (`:97-99`); no `MarkdownDescription` (`:90`) |
+| `newt_id` | `NewtID` | String (`:103`) | read-only Computed |
+| `pub_key` | `PubKey` | String (`:110`) | read-only Computed |
+| `newt_secret` | `NewtSecret` | String (`:117`) | read-only Computed; `Sensitive: true` (`:119`) |
+| `address` | `Address` | String (`:125`) | read-only Computed |
+| `subnet` | `Subnet` | String (`:132`) | read-only Computed |
 
-No nested inputs; top-level description `Manages a site.` (`provider/resource_site.go:53`).
+No nested inputs; top-level description `Manages a site.` (`provider/resource_site.go:54`).
 
 ## Operations
 
-Methods on the struct: `Metadata`, `Schema`, `Configure`, `Create` (`:156`), `Read` (`:217`), `Update` (`:244`), `Delete` (`:271`), `ImportState` (`:286`) (`provider/resource_site.go`). No List/Filter or Search-style ops, no versioned schema, no deprecation.
+Methods on the struct: `Metadata`, `Schema`, `Configure`, `Create` (`:157`), `Read` (`:218`), `Update` (`:267`), `Delete` (`:294`), `ImportState` (`:314`) (`provider/resource_site.go`). No List/Filter or Search-style ops, no versioned schema, no deprecation.
 
 Client methods (`internal/client/site.go`, all through `c.doRequest`; base URL/token from provider config):
 
@@ -41,30 +41,30 @@ Client methods (`internal/client/site.go`, all through `c.doRequest`; base URL/t
 
 ## ID handling
 
-- No `resp.NewID`/SetIdentifier: `id` is a plain Int64 attribute set from the API `siteId` at `provider/resource_site.go:190`; re-read at `:232`; preserved in Update via `data.ID = state.ID` (`:267`).
-- Import parses `strconv.ParseInt(idParts[1], 10, 64)` (`provider/resource_site.go:298`).
+- No `resp.NewID`/SetIdentifier: `id` is a plain Int64 attribute set from the API `siteId` at `provider/resource_site.go:191`; re-read at `:255`; preserved in Update via `data.ID = state.ID` (`:290`).
+- Import parses `strconv.ParseInt(idParts[1], 10, 64)` (`provider/resource_site.go:326`).
 
 ## Literal error strings (AddError titles)
 
-- Configure: `Unexpected Resource Configure Type` (`provider/resource_site.go:149`).
-- Create: `Error retrieving site defaults` (`:173`), `Error creating site` (`:186`), `Error updating \`nice_id\`` (`:206` — added without `return`, flow continues).
-- Read: `Error reading role` (`:227`) — says "role", copy-paste bug.
-- Update: `Error updating site` (`:263`). Delete: `Error deleting site` (`:281`).
-- ImportState: `Unexpected Import Identifier` twice; messages `Expected import identifier with format: org_id/role_id. Got: %q` (`:293`) and `Expected role_id to be an integer. Got: %q` (`:302`) — semantics is numeric site id despite "role" wording; comment at `:287` also says `org_id/role_id`.
+- Configure: `Unexpected Resource Configure Type` (`provider/resource_site.go:150`).
+- Create: `Error retrieving site defaults` (`:174`), `Error creating site` (`:187`), `Error updating \`nice_id\`` (`:207` — added without `return`, flow continues).
+- Read: `Error reading site` (`:250`) — the earlier `Error reading role` copy-paste artifact is fixed.
+- Update: `Error updating site` (`:286`). Delete: `Error deleting site` (`:309`).
+- ImportState: `Unexpected Import Identifier` twice; messages `Expected import identifier with format: org_id/role_id. Got: %q` (`:319`) and `Expected role_id to be an integer. Got: %q` (`:328`) — semantics is numeric site id despite "role" wording; comment at `:315` also says `org_id/role_id`.
 
 ## ImportState behavior
 
-Split on `/`, exactly 2 non-empty parts required (`provider/resource_site.go:288-295`); sets `org_id = parts[0]` and `id = parsed int` (`:307-308`).
+Split on `/`, exactly 2 non-empty parts required (`provider/resource_site.go:316-323`); sets `org_id = parts[0]` and `id = parsed int` (`:335-336`).
 
 ## Output sources
 
-- Create (`:190-195`): `id`, `address`, `subnet` from the `CreateSite` response; `newt_id`, `newt_secret` (from `site.Secret`), `pub_key` copied from the defaults fetched when `type == "newt"` (`:169-182`).
-- Read (`:231-239`): all fields including `org_id` and `type` re-read from `GET /site/{id}`.
-- Create with explicit `nice_id`: follow-up `UpdateSite(*created.ID, ...)` gated on `!data.NiceId.IsUnknown()` (`provider/resource_site.go:197-212`).
+- Create (`:191-196`): `id`, `address`, `subnet` from the `CreateSite` response; `newt_id`, `newt_secret` (from `site.Secret`), `pub_key` copied from the defaults fetched when `type == "newt"` (`:170-183`).
+- Read (`:254-262`): all fields including `org_id` and `type` re-read from `GET /site/{id}`.
+- Create with explicit `nice_id`: follow-up `UpdateSite(*created.ID, ...)` gated on `!data.NiceId.IsUnknown()` (`provider/resource_site.go:198-213`).
 
 ## Other behaviors
 
-- `Update` sends only `name` (+ `nice_id` if non-null) (`provider/resource_site.go:253-259`) and discards the update response (`:261`).
+- `Update` sends only `name` (+ `nice_id` if non-null) (`provider/resource_site.go:276-282`) and discards the update response (`:284`).
 - `Delete` returns quietly on not-found (`client.IsNotFound` at `:304-:306`); other failures add `Error deleting site` (`:309`). Read's `client.IsNotFound` branch (`:228`) warns "Site %d under org %s was deleted out-of-band, removing it from state" (`:238-:246`) and removes state (`:247`).
 - `pangolin_site` now has its first test file, `provider/resource_site_test.go`: `TestAccSite_Disappears` (`:38`) with an out-of-band delete during Check (`testAccDeleteOutOfBand` call `:55`) and `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_site", testAccCheckSiteGone)` (`:69`); helpers `testAccDeleteSiteOutOfBand` (`:15`), `testAccCheckSiteGone` (`:89`).
 

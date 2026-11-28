@@ -1,16 +1,17 @@
 # Local skills
 
-One skill per Terraform object implemented by terraform-provider-pangolin, plus one cross-cutting ledger (`provider-defects`). Each object SKILL.md summarizes the object for practitioners; `reference/internals.md` carries the cited schema, endpoints, error strings, and code discrepancies. Descriptions stay terse and name a single trigger; every trigger token a skill answers to lives in the table below.
+One skill per Terraform object implemented by terraform-provider-pangolin, plus cross-cutting skills (`provider-defects`, `provider-docs`). Each object SKILL.md summarizes the object for practitioners; `reference/internals.md` carries the cited schema, endpoints, error strings, and code discrepancies. Descriptions stay terse and name a single trigger; every trigger token a skill answers to lives in the table below.
 
 | Skill | Object | Trigger |
 |---|---|---|
-| `pangolin-site` | `resource "pangolin_site"` | managing a site; `resource_site.go`; `Error reading role` |
+| `pangolin-site` | `resource "pangolin_site"` | managing a site; `resource_site.go`; `Error reading site` |
 | `pangolin-site-data-source` | `data "pangolin_site"` | resolving a site id by name; `data_source_site.go`; `Site not found` |
 | `pangolin-site-resource` | `resource "pangolin_site_resource"` | managing a site resource; `site_ids`; `resource_site_resource.go`; `Failed to get roles for site resource` |
 | `pangolin-target` | `resource "pangolin_target"` | managing a target; `resource_target.go`; `health_check`; `PUT /resource/{id}/target` |
 | `pangolin-resource` | `resource "pangolin_resource"` | managing an org resource; required `mode` (http/ssh/rdp/vnc/tcp/udp/inference); `resource_resource.go`; `checkConflicts`/`rawMode`; `PUT /org/{org}/resource`; `GET /resource/{id}` |
 | `pangolin-rule` | `resource "pangolin_rule"` | managing a resource rule; `resource_rule.go`; `action`/`match` enums; per-category `value` shapes (`Invalid region ID provided`); `Failed to get rule`; `PUT /resource/{id}/rule` |
-| `pangolin-role` | `resource "pangolin_role"` | managing an org role; `resource_role.go`; `Error reading role`; `org_id/role_id` import; delete workaround `{"roleId": "2"}` |
+| `pangolin-role` | `resource "pangolin_role"` | managing an org role; `resource_role.go`; `Error reading role`; `org_id/role_id` import; delete replacement resolution (`no replacement role found…`) |
 | `pangolin-role-data-source` | `data "pangolin_role"` | resolving a role by exact name; `data_source_role.go`; `Role not found`; `GET /org/{org}/roles`; case-sensitive match |
 | `pangolin-idp` | `resource "pangolin_idp"` | managing a global OIDC IdP; `resource_idp.go`; the broken `IdpPost` struct; `Error updating Idp`; `PUT /idp/oidc` |
-| `provider-defects` | (cross-cutting) | maintenance ledger of recorded holes; `IdpPost`; unmodeled `responseHeaders`; hardcoded `{"roleId": "2"}`; `nice_id` regex; `UpgradeState` test gap; objects with no test file |
+| `provider-defects` | (cross-cutting) | maintenance ledger of recorded holes; `IdpPost`; unmodeled `responseHeaders`; `no replacement role found` delete guard; `nice_id` regex; `UpgradeState` test gap; objects with no test file |
+| `provider-docs` | (cross-cutting) | docs and examples generation; `make docs`; tfplugindocs; example captions; `#` labels in `examples/` `.tf` files; rendered-docs drift |

@@ -20,7 +20,7 @@ metadata:
 
 - Only `Read` is implemented (no `Search`/`List` methods in the file) — re-read each plan.
 - Read pulls inputs from `req.Config` (`:73`); calls `ListRoles` → `GET /org/{org}/roles` (`provider/data_source_role.go:77`); `name` is **not** sent to the API.
-- Envelope unwraps twice: outer `data` field in `doRequest` (`internal/client/client.go:28-33`), inner `roles` wrapper in `ListRoles` (`internal/client/role.go:69-71`).
+- Envelope unwraps twice: outer `data` field in `doRequest` (`internal/client/client.go:28-33`), inner `roles` wrapper in `ListRoles` (`internal/client/role.go:118-120`).
 - Match: sequential scan, `r.Name == data.Name` — **exact, case-sensitive** (`:84`). First match wins silently (`:88-89` returns); duplicates are ambiguous.
 - On match: `id` and `description` set from the role (`:85-87`); `org_id`/`name` pass through from config unchanged.
 

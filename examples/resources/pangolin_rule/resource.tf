@@ -1,3 +1,4 @@
+# Rule that DROPs requests matching a CIDR range on an HTTP resource.
 resource "pangolin_rule" "example" {
   resource_id = pangolin_resource.example.id
   action      = "DROP"

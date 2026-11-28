@@ -1,4 +1,4 @@
-.PHONY: test-env-up test-env-down test-env-clean test-acc test-acc-one test-acc-debug docs
+.PHONY: test-env-up test-env-down test-env-clean test-acc test-acc-one test-acc-debug test-acc-trace docs
 
 # Start the test environment for manual setup
 test-env-up:

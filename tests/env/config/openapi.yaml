@@ -16454,13 +16454,13 @@ paths:
           in: path
         - schema:
             type: string
-            default: '2026-11-19T00:00:00.000Z'
+            default: '2026-11-21T00:00:00.000Z'
           required: false
           name: timeStart
           in: query
         - schema:
             type: string
-            default: '2026-11-26T19:30:10.296Z'
+            default: '2026-11-28T04:50:25.398Z'
           required: false
           name: timeEnd
           in: query

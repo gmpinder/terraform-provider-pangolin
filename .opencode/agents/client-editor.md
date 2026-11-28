@@ -2,8 +2,11 @@
 description: Writes Go interfaces for the Pangolin Integration API inside internal/client from the OpenAPI spec
 mode: subagent
 permissions:
-  - action: "*"
+  - action: edit
     resource: "*"
+    effect: deny
+  - action: read
+    resource: "provider/**"
     effect: deny
   - action: read
     resource: internal/client
@@ -36,10 +39,40 @@ permissions:
     resource: "git rm internal/client/*"
     effect: allow
   - action: shell
+    resource: "git log*"
+    effect: allow
+  - action: shell
     resource: "pwd"
     effect: allow
   - action: shell
     resource: "ls *"
+    effect: allow
+  - action: shell
+    resource: "grep *"
+    effect: allow
+  - action: shell
+    resource: "cat *"
+    effect: allow
+  - action: shell
+    resource: "head *"
+    effect: allow
+  - action: shell
+    resource: "tail *"
+    effect: allow
+  - action: shell
+    resource: "wc *"
+    effect: allow
+  - action: shell
+    resource: "diff *"
+    effect: allow
+  - action: shell
+    resource: "git grep *"
+    effect: allow
+  - action: glob
+    resource: "*"
+    effect: allow
+  - action: grep
+    resource: "*"
     effect: allow
   - action: skill
     resource: "*"
@@ -61,3 +94,5 @@ Write Go interface code for the Pangolin Integration API inside `internal/client
 - Declare one exported function per endpoint operation.
 - Document each function with its HTTP verb and request path.
 - Decode the `{data, success, error, message}` envelope once in `client.go`.
+
+

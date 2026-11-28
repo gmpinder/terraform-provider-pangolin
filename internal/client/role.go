@@ -50,13 +50,62 @@ func (c *Client) UpdateRole(orgID string, roleID int, role *Role) (*Role, error)
 }
 
 func (c *Client) DeleteRole(orgID string, roleID int) error {
-	path := fmt.Sprintf("/role/%d", roleID)
-	// Workaround: Pangolin requires a replacement role ID for users in the deleted role.
-	// We use ID 2 (Member) which is standard in a fresh org.
-	body := map[string]interface{}{
-		"roleId": "2",
+	// Pangolin requires a replacement role ID for users in the deleted role
+	// (DELETE /role/{roleId} takes {roleId} in the body). Look it up per-org
+	// instead of hardcoding an ID: prefer the role named "Member", otherwise
+	// fall back to the lowest roleId that is not the role being deleted.
+	roles, err := c.ListRoles(orgID)
+	if err != nil {
+		// A failed lookup must not masquerade as "role gone": the provider's
+		// Delete handler swallows any NotFoundError, so only the DELETE's own
+		// 404 may stay typed as NotFoundError.
+		return fmt.Errorf("role lookup failed: %s", err.Error())
 	}
-	_, err := c.doRequest("DELETE", path, body)
+
+	// roleId is a positive integer per the API, so 0 is a safe "not found" sentinel.
+	// Prefer benign roles by name (Member, then Guest) before any id-based fallback.
+	// The id-based fallback enforces that privileged roles (Owner, Admin) are
+	// never chosen by id: reassigning users to either is a privilege change,
+	// not a neutral demotion.
+	replacementID := 0
+	for _, name := range []string{"Member", "Guest"} {
+		for _, r := range roles {
+			if r.ID == roleID {
+				// The replacement must not be the role being deleted.
+				continue
+			}
+			if r.Name == name {
+				replacementID = r.ID
+				break
+			}
+		}
+		if replacementID != 0 {
+			break
+		}
+	}
+	if replacementID == 0 {
+		// Fall back to the lowest roleId whose name is not Owner or Admin.
+		for _, r := range roles {
+			if r.ID == roleID || r.Name == "Owner" || r.Name == "Admin" {
+				// Skip the role being deleted and privileged roles.
+				continue
+			}
+			if replacementID == 0 || r.ID < replacementID {
+				replacementID = r.ID
+			}
+		}
+	}
+	if replacementID == 0 {
+		return fmt.Errorf("no replacement role found in organization %s; cannot delete role %d without one", orgID, roleID)
+	}
+
+	path := fmt.Sprintf("/role/%d", roleID)
+	// The spec declares the DELETE /role/{roleId} body as roleId: type integer
+	// with additionalProperties: false, so send the id as a JSON integer.
+	body := map[string]interface{}{
+		"roleId": replacementID,
+	}
+	_, err = c.doRequest("DELETE", path, body)
 	return err
 }
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  // Deny all shell commands except running make.
+  // Deny all shell commands except running make and reading git log.
   "permissions": [
     {
       "action": "shell",
@@ -26,6 +26,26 @@
       "action": "shell",
       "resource": "make *",
       "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "gofmt *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git status *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git log*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "git log*--output*",
+      "effect": "deny"
     },
     {
       "action": "shell",

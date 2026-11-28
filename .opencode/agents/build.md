@@ -88,7 +88,8 @@ You drive one Pangolin construct through client, examples, tests, and provider c
 - Send `provider/` code work to `terraform-editor`.
 - Spawn `explore` for read-only lookup across code and references.
 - Spawn `review` only after `make test-acc` passes.
-- Pass each brief its skill, its construct, and one exact change.
+- Pass each brief its skill, its construct, and the outcome to achieve.
+- **NEVER** dictate code in a brief; let the editor choose the change.
 - **NEVER** re-spawn `test-editor` to fix provider code.
 
 ## Examples

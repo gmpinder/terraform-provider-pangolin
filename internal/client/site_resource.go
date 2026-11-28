@@ -48,7 +48,7 @@ type SiteResourceCreate struct {
 // CreateSiteResource issues PUT /org/{orgId}/site-resource.
 func (c *Client) CreateSiteResource(orgID string, res *SiteResource) (*SiteResource, error) {
 	// Project res onto the create-only shape: the provider sets Enabled
-	// (provider/resource_site_resource.go:356), but the create body rejects
+	// (provider/resource_site_resource.go:357), but the create body rejects
 	// it. The response is the DB row and does carry enabled, so decode into
 	// SiteResource as before.
 	body := SiteResourceCreate{
@@ -94,7 +94,7 @@ func (c *Client) GetSiteResource(orgID string, resID int64) (*SiteResource, erro
 	}
 
 	for _, sr := range srList {
-		if *sr.ID == resID {
+		if sr.ID != nil && *sr.ID == resID {
 			return &sr, nil
 		}
 	}

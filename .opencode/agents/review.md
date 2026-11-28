@@ -11,6 +11,24 @@ permissions:
   - action: shell
     resource: "git log *"
     effect: allow
+  - action: shell
+    resource: "git status *"
+    effect: allow
+  - action: shell
+    resource: "git show *"
+    effect: allow
+  - action: shell
+    resource: "git blame *"
+    effect: allow
+  - action: shell
+    resource: "git ls-files *"
+    effect: allow
+  - action: shell
+    resource: "git ls-tree *"
+    effect: allow
+  - action: shell
+    resource: "git branch *"
+    effect: allow
   - action: read
     resource: "*"
     effect: allow
@@ -19,6 +37,9 @@ permissions:
     effect: allow
   - action: grep
     resource: "*"
+    effect: allow
+  - action: external_directory
+    resource: ~/.local/share/opencode/repos/*
     effect: allow
   - action: skill
     resource: "*"
