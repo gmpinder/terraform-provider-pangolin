@@ -8,6 +8,9 @@ import (
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccRole_Basic(t *testing.T) {
@@ -23,20 +26,20 @@ func TestAccRole_Basic(t *testing.T) {
 			{
 				//
 				Config: testAccRoleConfig("Test Role", "Test Description"),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_role.test", "name", "Test Role"),
-					resource.TestCheckResourceAttr("pangolin_role.test", "description", "Test Description"),
-					resource.TestCheckResourceAttrSet("pangolin_role.test", "id"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact("Test Role")),
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact("Test Description")),
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+				},
 			},
 			// Update and Read testing
 			{
 				//
 				Config: testAccRoleConfig("Updated Role", "Updated Description"),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_role.test", "name", "Updated Role"),
-					resource.TestCheckResourceAttr("pangolin_role.test", "description", "Updated Description"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact("Updated Role")),
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact("Updated Description")),
+				},
 			},
 			// Delete testing automatically occurs in TestCase
 		},
@@ -60,16 +63,16 @@ resource "pangolin_role" "test" {
 
 // testAccRoleDisappearsChecks asserts the role's attributes. The out-of-band
 // delete is added only by the step that expects a non-empty plan afterwards.
-func testAccRoleDisappearsChecks() resource.TestCheckFunc {
-	return resource.ComposeAggregateTestCheckFunc(
+func testAccRoleDisappearsChecks() []statecheck.StateCheck {
+	return []statecheck.StateCheck{
 		//
 		// The name and description below must match testAccRoleConfig's
 		// arguments in the TestAccRole_Disappears steps.
 		//
-		resource.TestCheckResourceAttr("pangolin_role.test", "name", "Disappears Role"),
-		resource.TestCheckResourceAttr("pangolin_role.test", "description", "Disappears Description"),
-		resource.TestCheckResourceAttrSet("pangolin_role.test", "id"),
-	)
+		statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact("Disappears Role")),
+		statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact("Disappears Description")),
+		statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+	}
 }
 
 // testAccDeleteRoleOutOfBand issues the DELETE a non-Terraform actor would
@@ -101,25 +104,24 @@ func TestAccRole_Disappears(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				// Create and Read testing. The out-of-band delete during Check
-				// makes this step's final plan non-empty: the role must be
-				// recreated. Disappears scenario:
+				// Create and Read testing. The out-of-band delete in the state
+				// checks makes this step's final plan non-empty: the role must
+				// be recreated. Disappears scenario:
 				// https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
 				//
 				// The name and description below must match testAccRoleDisappearsChecks.
 				//
 				Config: testAccRoleConfig("Disappears Role", "Disappears Description"),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccRoleDisappearsChecks(),
-					testAccDeleteOutOfBand("pangolin_role", "pangolin_role.test", testAccDeleteRoleOutOfBand),
+				ConfigStateChecks: append(testAccRoleDisappearsChecks(),
+					testAccDeleteOutOfBandStateCheck("pangolin_role", "pangolin_role.test", testAccDeleteRoleOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the role the out-of-band delete removed, exercising the
 				// Read not-found path.
-				Config: testAccRoleConfig("Disappears Role", "Disappears Description"),
-				Check:  testAccRoleDisappearsChecks(),
+				Config:            testAccRoleConfig("Disappears Role", "Disappears Description"),
+				ConfigStateChecks: testAccRoleDisappearsChecks(),
 			},
 		},
 		// Destroy testing: the role must be verifiably absent from the API

@@ -8,6 +8,9 @@ import (
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccIDPOidc_Basic(t *testing.T) {
@@ -21,19 +24,19 @@ func TestAccIDPOidc_Basic(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccIDPOidcConfig(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_idp.test", "name", "test-idp"),
-					resource.TestCheckResourceAttr("pangolin_idp.test", "client_id", "test-client-id"),
-					resource.TestCheckResourceAttr("pangolin_idp.test", "client_secret", "test-client-secret"),
-					resource.TestCheckResourceAttrSet("pangolin_idp.test", "id"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact("test-idp")),
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_id"), knownvalue.StringExact("test-client-id")),
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_secret"), knownvalue.StringExact("test-client-secret")),
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+				},
 			},
 			{
 				Config: testAccIDPOidcConfigUpdated(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_idp.test", "name", "test-idp-updated"),
-					resource.TestCheckResourceAttr("pangolin_idp.test", "scopes", "openid profile email"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact("test-idp-updated")),
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("scopes"), knownvalue.StringExact("openid profile email")),
+				},
 			},
 		},
 	})
@@ -91,13 +94,13 @@ func testAccDeleteIdpOutOfBand(id string, attributes map[string]string) error {
 
 // testAccIDPOidcDisappearsChecks asserts the idp's attributes. The out-of-band
 // delete is added only by the step that expects a non-empty plan afterwards.
-func testAccIDPOidcDisappearsChecks() resource.TestCheckFunc {
-	return resource.ComposeAggregateTestCheckFunc(
-		resource.TestCheckResourceAttr("pangolin_idp.test", "name", "test-idp"),
-		resource.TestCheckResourceAttr("pangolin_idp.test", "client_id", "test-client-id"),
-		resource.TestCheckResourceAttr("pangolin_idp.test", "client_secret", "test-client-secret"),
-		resource.TestCheckResourceAttrSet("pangolin_idp.test", "id"),
-	)
+func testAccIDPOidcDisappearsChecks() []statecheck.StateCheck {
+	return []statecheck.StateCheck{
+		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact("test-idp")),
+		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_id"), knownvalue.StringExact("test-client-id")),
+		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_secret"), knownvalue.StringExact("test-client-secret")),
+		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+	}
 }
 
 // The out-of-band delete proves Read removes state and that CheckDestroy must
@@ -113,20 +116,19 @@ func TestAccIDPOidc_Disappears(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				// The out-of-band delete during Check makes this step's final
-				// plan non-empty: the idp must be recreated. Disappears
+				// The out-of-band delete in the state checks makes this step's
+				// final plan non-empty: the idp must be recreated. Disappears
 				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
 				Config: testAccIDPOidcConfig(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccIDPOidcDisappearsChecks(),
-					testAccDeleteOutOfBand("pangolin_idp", "pangolin_idp.test", testAccDeleteIdpOutOfBand),
+				ConfigStateChecks: append(testAccIDPOidcDisappearsChecks(),
+					testAccDeleteOutOfBandStateCheck("pangolin_idp", "pangolin_idp.test", testAccDeleteIdpOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the idp the out-of-band delete removed.
-				Config: testAccIDPOidcConfig(),
-				Check:  testAccIDPOidcDisappearsChecks(),
+				Config:            testAccIDPOidcConfig(),
+				ConfigStateChecks: testAccIDPOidcDisappearsChecks(),
 			},
 		},
 		// Destroy testing: the idp must be verifiably absent from the API

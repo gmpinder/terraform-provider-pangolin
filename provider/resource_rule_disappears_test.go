@@ -8,6 +8,9 @@ import (
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 // testAccDeleteRuleOutOfBand issues the DELETE a non-Terraform actor would
@@ -27,16 +30,17 @@ func testAccDeleteRuleOutOfBand(id string, attributes map[string]string) error {
 	return client.NewClient(testURL, testToken).DeleteRule(owner, own)
 }
 
-// testAccRuleDisappearsChecks asserts the rule's five attributes. The out-of-band
-// delete is added only by the step that expects a non-empty plan afterwards.
-func testAccRuleDisappearsChecks() resource.TestCheckFunc {
-	return resource.ComposeAggregateTestCheckFunc(
-		resource.TestCheckResourceAttr("pangolin_rule.test", "action", "DROP"),
-		resource.TestCheckResourceAttr("pangolin_rule.test", "match", "CIDR"),
-		resource.TestCheckResourceAttr("pangolin_rule.test", "value", "100.0.0.0/24"),
-		resource.TestCheckResourceAttr("pangolin_rule.test", "priority", "1"),
-		resource.TestCheckResourceAttr("pangolin_rule.test", "enabled", "true"),
-	)
+// testAccRuleDisappearsChecks asserts the rule's five attributes. The
+// out-of-band delete is added only by the step that expects a non-empty plan
+// afterwards.
+func testAccRuleDisappearsChecks() []statecheck.StateCheck {
+	return []statecheck.StateCheck{
+		statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("action"), knownvalue.StringExact("DROP")),
+		statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("match"), knownvalue.StringExact("CIDR")),
+		statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("value"), knownvalue.StringExact("100.0.0.0/24")),
+		statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("priority"), knownvalue.Int32Exact(1)),
+		statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+	}
 }
 
 // The out-of-band delete proves Read removes state and that CheckDestroy must
@@ -52,20 +56,19 @@ func TestAccRule_Disappears(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				// The out-of-band delete during Check makes this step's final
-				// plan non-empty: the rule must be recreated. Disappears
+				// The out-of-band delete in the state checks makes this step's
+				// final plan non-empty: the rule must be recreated. Disappears
 				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
 				Config: testAccRuleConfigDisappears(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccRuleDisappearsChecks(),
-					testAccDeleteOutOfBand("pangolin_rule", "pangolin_rule.test", testAccDeleteRuleOutOfBand),
+				ConfigStateChecks: append(testAccRuleDisappearsChecks(),
+					testAccDeleteOutOfBandStateCheck("pangolin_rule", "pangolin_rule.test", testAccDeleteRuleOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the rule the out-of-band delete removed.
-				Config: testAccRuleConfigDisappears(),
-				Check:  testAccRuleDisappearsChecks(),
+				Config:            testAccRuleConfigDisappears(),
+				ConfigStateChecks: testAccRuleDisappearsChecks(),
 			},
 		},
 		// Destroy testing: the rule must be verifiably absent from the API

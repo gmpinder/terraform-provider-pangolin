@@ -8,6 +8,9 @@ import (
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccTarget_Basic(t *testing.T) {
@@ -21,18 +24,18 @@ func TestAccTarget_Basic(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccTargetConfig("10.0.0.1", 80),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_target.test", "ip", "10.0.0.1"),
-					resource.TestCheckResourceAttr("pangolin_target.test", "port", "80"),
-					resource.TestCheckResourceAttrSet("pangolin_target.test", "id"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("ip"), knownvalue.StringExact("10.0.0.1")),
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("port"), knownvalue.Int32Exact(80)),
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+				},
 			},
 			{
 				Config: testAccTargetConfig("10.0.0.2", 443),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_target.test", "ip", "10.0.0.2"),
-					resource.TestCheckResourceAttr("pangolin_target.test", "port", "443"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("ip"), knownvalue.StringExact("10.0.0.2")),
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("port"), knownvalue.Int32Exact(443)),
+				},
 			},
 		},
 	})
@@ -49,14 +52,15 @@ func testAccDeleteTargetOutOfBand(id string, attributes map[string]string) error
 	return client.NewClient(testURL, testToken).DeleteTarget(own)
 }
 
-// testAccTargetDisappearsChecks asserts the target's attributes. The out-of-band
-// delete is added only by the step that expects a non-empty plan afterwards.
-func testAccTargetDisappearsChecks() resource.TestCheckFunc {
-	return resource.ComposeAggregateTestCheckFunc(
-		resource.TestCheckResourceAttr("pangolin_target.test", "ip", "10.0.0.1"),
-		resource.TestCheckResourceAttr("pangolin_target.test", "port", "80"),
-		resource.TestCheckResourceAttrSet("pangolin_target.test", "id"),
-	)
+// testAccTargetDisappearsChecks asserts the target's attributes. The
+// out-of-band delete is added only by the step that expects a non-empty plan
+// afterwards.
+func testAccTargetDisappearsChecks() []statecheck.StateCheck {
+	return []statecheck.StateCheck{
+		statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("ip"), knownvalue.StringExact("10.0.0.1")),
+		statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("port"), knownvalue.Int32Exact(80)),
+		statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+	}
 }
 
 // The out-of-band delete proves Read removes state and that CheckDestroy must
@@ -72,20 +76,19 @@ func TestAccTarget_Disappears(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				// The out-of-band delete during Check makes this step's final
-				// plan non-empty: the target must be recreated. Disappears
+				// The out-of-band delete in the state checks makes this step's
+				// final plan non-empty: the target must be recreated. Disappears
 				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
 				Config: testAccTargetConfigDisappears(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccTargetDisappearsChecks(),
-					testAccDeleteOutOfBand("pangolin_target", "pangolin_target.test", testAccDeleteTargetOutOfBand),
+				ConfigStateChecks: append(testAccTargetDisappearsChecks(),
+					testAccDeleteOutOfBandStateCheck("pangolin_target", "pangolin_target.test", testAccDeleteTargetOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the target the out-of-band delete removed.
-				Config: testAccTargetConfigDisappears(),
-				Check:  testAccTargetDisappearsChecks(),
+				Config:            testAccTargetConfigDisappears(),
+				ConfigStateChecks: testAccTargetDisappearsChecks(),
 			},
 		},
 		// Destroy testing: the target must be verifiably absent from the API

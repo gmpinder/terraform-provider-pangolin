@@ -5,8 +5,12 @@ import (
 	"os"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-testing/compare"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccRule_Basic(t *testing.T) {
@@ -15,8 +19,12 @@ func TestAccRule_Basic(t *testing.T) {
 	}
 
 	// ruleID pins the id the API assigns at create time across every step.
-	var ruleID string
-	var ruleIDRecorded bool
+	// The docs now tell users to address a rule as resource_id/rule_id
+	// (docs/resources/rule.md "## Import", from
+	// examples/resources/pangolin_rule/import.sh), so an id that silently
+	// changes across update would break import for real users even though the
+	// plan looks clean.
+	ruleID := statecheck.CompareValue(compare.ValuesSame())
 
 	// Create and Read testing
 	resource.Test(t, resource.TestCase{
@@ -27,31 +35,31 @@ func TestAccRule_Basic(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccRuleConfigBasic(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccRuleIDUnchanged("pangolin_rule.test", &ruleID, &ruleIDRecorded),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "action", "DROP"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "match", "CIDR"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "value", "100.0.0.0/24"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "priority", "1"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "enabled", "true"),
-					resource.TestCheckResourceAttrSet("pangolin_rule.test", "resource_id"),
-					resource.TestCheckResourceAttrSet("pangolin_rule.test", "id"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					ruleID.AddStateValue("pangolin_rule.test", tfjsonpath.New("id")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("action"), knownvalue.StringExact("DROP")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("match"), knownvalue.StringExact("CIDR")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("value"), knownvalue.StringExact("100.0.0.0/24")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("priority"), knownvalue.Int32Exact(1)),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("resource_id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+				},
 			},
 			{
 				// Update and Read testing
 				Config: testAccRuleConfigUpdated(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccRuleIDUnchanged("pangolin_rule.test", &ruleID, &ruleIDRecorded),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "priority", "0"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "enabled", "false"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "action", "ACCEPT"),
+				ConfigStateChecks: []statecheck.StateCheck{
+					ruleID.AddStateValue("pangolin_rule.test", tfjsonpath.New("id")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("priority"), knownvalue.Int32Exact(0)),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("enabled"), knownvalue.Bool(false)),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("action"), knownvalue.StringExact("ACCEPT")),
 					// match and value stay put across the update; together with the
-					// unchanged id (testAccRuleIDUnchanged) a silent destroy+recreate
-					// can no longer pass this test.
-					resource.TestCheckResourceAttr("pangolin_rule.test", "match", "CIDR"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "value", "100.0.0.0/24"),
-				),
+					// unchanged id (the ruleID CompareValue above) a silent
+					// destroy+recreate can no longer pass this test.
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("match"), knownvalue.StringExact("CIDR")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("value"), knownvalue.StringExact("100.0.0.0/24")),
+				},
 			},
 			{
 				// Import testing: the identifier shape is <resource_id>/<rule_id>, the
@@ -83,57 +91,16 @@ func TestAccRule_Region(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccRuleConfigRegion(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_rule.test", "action", "DROP"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "match", "REGION"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "value", "021"),
-					resource.TestCheckResourceAttr("pangolin_rule.test", "priority", "2"),
-					resource.TestCheckResourceAttrSet("pangolin_rule.test", "id"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("action"), knownvalue.StringExact("DROP")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("match"), knownvalue.StringExact("REGION")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("value"), knownvalue.StringExact("021")),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("priority"), knownvalue.Int32Exact(2)),
+					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+				},
 			},
 		},
 	})
-}
-
-// testAccRuleIDUnchanged records the rule id the first time it runs and fails
-// if any later step sees a different one. The docs now tell users to address a
-// rule as resource_id/rule_id (docs/resources/rule.md "## Import", from
-// examples/resources/pangolin_rule/import.sh), so an id that silently changes
-// across update would break import for real users even though the plan looks
-// clean.
-func testAccRuleIDUnchanged(resourceName string, seen *string, recorded *bool) resource.TestCheckFunc {
-	return func(s *terraform.State) error {
-		for _, module := range s.Modules {
-			for key, resourceState := range module.Resources {
-				if key != resourceName || resourceState.Type != "pangolin_rule" {
-					continue
-				}
-
-				if resourceState.Primary == nil {
-					return fmt.Errorf("rule %q has no primary state instance", resourceName)
-				}
-
-				if !*recorded {
-					*recorded = true
-					*seen = resourceState.Primary.ID
-					return nil
-				}
-
-				if *seen != resourceState.Primary.ID {
-					return fmt.Errorf(
-						"rule %q id changed from %q to %q across steps; import identifiers are resource_id/rule_id, so the id must survive update",
-						resourceName,
-						*seen,
-						resourceState.Primary.ID,
-					)
-				}
-
-				return nil
-			}
-		}
-
-		return fmt.Errorf("no pangolin_rule entry %q found in state", resourceName)
-	}
 }
 
 // testAccRuleImportIdentifier builds the import identifier for the new
@@ -150,7 +117,7 @@ func testAccRuleImportIdentifier(resourceName string) resource.ImportStateIdFunc
 				}
 
 				if resourceState.Primary == nil {
-					return "", fmt.Errorf("rule %q has no primary state instance", resourceName)
+					return "", fmt.Errorf("rule %q has no state object to read its ids from", resourceName)
 				}
 
 				resourceID := resourceState.Primary.Attributes["resource_id"]

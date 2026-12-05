@@ -8,6 +8,9 @@ import (
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 // testAccDeleteSiteOutOfBand issues the DELETE a non-Terraform actor would
@@ -23,14 +26,14 @@ func testAccDeleteSiteOutOfBand(id string, attributes map[string]string) error {
 
 // testAccSiteDisappearsChecks asserts the site's attributes. The out-of-band
 // delete is added only by the step that expects a non-empty plan afterwards.
-func testAccSiteDisappearsChecks() resource.TestCheckFunc {
-	return resource.ComposeAggregateTestCheckFunc(
+func testAccSiteDisappearsChecks() []statecheck.StateCheck {
+	return []statecheck.StateCheck{
 		// The site's name and org_id are set by the config, and its id is
 		// assigned by the API on create.
-		resource.TestCheckResourceAttr("pangolin_site.test", "name", "test-site-gone"),
-		resource.TestCheckResourceAttr("pangolin_site.test", "org_id", testOrgID),
-		resource.TestCheckResourceAttrSet("pangolin_site.test", "id"),
-	)
+		statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("name"), knownvalue.StringExact("test-site-gone")),
+		statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("org_id"), knownvalue.StringExact(testOrgID)),
+		statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+	}
 }
 
 // The out-of-band delete proves Read removes state and that CheckDestroy must
@@ -46,20 +49,19 @@ func TestAccSite_Disappears(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				// The out-of-band delete during Check makes this step's final
-				// plan non-empty: the site must be recreated. Disappears
+				// The out-of-band delete in the state checks makes this step's
+				// final plan non-empty: the site must be recreated. Disappears
 				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
 				Config: testAccSiteConfigDisappears(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccSiteDisappearsChecks(),
-					testAccDeleteOutOfBand("pangolin_site", "pangolin_site.test", testAccDeleteSiteOutOfBand),
+				ConfigStateChecks: append(testAccSiteDisappearsChecks(),
+					testAccDeleteOutOfBandStateCheck("pangolin_site", "pangolin_site.test", testAccDeleteSiteOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the site the out-of-band delete removed.
-				Config: testAccSiteConfigDisappears(),
-				Check:  testAccSiteDisappearsChecks(),
+				Config:            testAccSiteConfigDisappears(),
+				ConfigStateChecks: testAccSiteDisappearsChecks(),
 			},
 		},
 		// Destroy testing: the site must be verifiably absent from the API

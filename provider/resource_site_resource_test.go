@@ -8,6 +8,9 @@ import (
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccSiteResource_Basic(t *testing.T) {
@@ -21,21 +24,21 @@ func TestAccSiteResource_Basic(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: testAccSiteResourceConfig("test-app", "host", "app.internal", "app.test-tf.localhost"),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_site_resource.test", "name", "test-app"),
-					resource.TestCheckResourceAttr("pangolin_site_resource.test", "mode", "host"),
-					resource.TestCheckResourceAttr("pangolin_site_resource.test", "destination", "app.internal"),
-					resource.TestCheckResourceAttr("pangolin_site_resource.test", "alias", "app.test-tf.localhost"),
-					resource.TestCheckResourceAttrSet("pangolin_site_resource.test", "id"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-app")),
+					statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("host")),
+					statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("destination"), knownvalue.StringExact("app.internal")),
+					statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("alias"), knownvalue.StringExact("app.test-tf.localhost")),
+					statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+				},
 			},
 			{
 				Config: testAccSiteResourceConfig("updated-app", "cidr", "10.0.0.0/24", "updated.test-tf.localhost"),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_site_resource.test", "name", "updated-app"),
-					resource.TestCheckResourceAttr("pangolin_site_resource.test", "mode", "cidr"),
-					resource.TestCheckResourceAttr("pangolin_site_resource.test", "destination", "10.0.0.0/24"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("updated-app")),
+					statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("cidr")),
+					statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("destination"), knownvalue.StringExact("10.0.0.0/24")),
+				},
 			},
 		},
 	})
@@ -94,14 +97,14 @@ func testAccDeleteSiteResourceOutOfBand(id string, attributes map[string]string)
 // testAccSiteResourceDisappearsChecks asserts the site resource's attributes.
 // The out-of-band delete is added only by the step that expects a non-empty
 // plan afterwards.
-func testAccSiteResourceDisappearsChecks() resource.TestCheckFunc {
-	return resource.ComposeAggregateTestCheckFunc(
-		resource.TestCheckResourceAttr("pangolin_site_resource.test", "name", "test-app-gone"),
-		resource.TestCheckResourceAttr("pangolin_site_resource.test", "mode", "host"),
-		resource.TestCheckResourceAttr("pangolin_site_resource.test", "destination", "app.internal"),
-		resource.TestCheckResourceAttr("pangolin_site_resource.test", "alias", "gone.test-tf.localhost"),
-		resource.TestCheckResourceAttrSet("pangolin_site_resource.test", "id"),
-	)
+func testAccSiteResourceDisappearsChecks() []statecheck.StateCheck {
+	return []statecheck.StateCheck{
+		statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-app-gone")),
+		statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("host")),
+		statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("destination"), knownvalue.StringExact("app.internal")),
+		statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("alias"), knownvalue.StringExact("gone.test-tf.localhost")),
+		statecheck.ExpectKnownValue("pangolin_site_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+	}
 }
 
 // The out-of-band delete proves Read removes state and that CheckDestroy must
@@ -117,20 +120,20 @@ func TestAccSiteResource_Disappears(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				// The out-of-band delete during Check makes this step's final
-				// plan non-empty: the site resource must be recreated. Disappears
-				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
+				// The out-of-band delete in the state checks makes this step's
+				// final plan non-empty: the site resource must be recreated.
+				// Disappears scenario:
+				// https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
 				Config: testAccSiteResourceConfigDisappears(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccSiteResourceDisappearsChecks(),
-					testAccDeleteOutOfBand("pangolin_site_resource", "pangolin_site_resource.test", testAccDeleteSiteResourceOutOfBand),
+				ConfigStateChecks: append(testAccSiteResourceDisappearsChecks(),
+					testAccDeleteOutOfBandStateCheck("pangolin_site_resource", "pangolin_site_resource.test", testAccDeleteSiteResourceOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the site resource the out-of-band delete removed.
-				Config: testAccSiteResourceConfigDisappears(),
-				Check:  testAccSiteResourceDisappearsChecks(),
+				Config:            testAccSiteResourceConfigDisappears(),
+				ConfigStateChecks: testAccSiteResourceDisappearsChecks(),
 			},
 		},
 		// Destroy testing: the site resource must be verifiably absent from the API

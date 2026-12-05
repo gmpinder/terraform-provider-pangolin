@@ -8,6 +8,9 @@ import (
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccResource_BasicHTTP(t *testing.T) {
@@ -22,26 +25,26 @@ func TestAccResource_BasicHTTP(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigBasic(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-http-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "http"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-http"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-http-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("http")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-http")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+				},
 			},
 			{
 				// Update and Read testing
 				Config: testAccResourceConfigUpdated(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-http-resource-updated"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "ssl", "true"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "sticky_session", "true"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "block_access", "false"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "sso", "false"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-http-resource-updated")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("ssl"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("sticky_session"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("block_access"), knownvalue.Bool(false)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("sso"), knownvalue.Bool(false)),
+				},
 			},
 		},
 	})
@@ -59,22 +62,22 @@ func TestAccResource_TCPNonHTTP(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigTCPNonHTTP(8080),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-tcp-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "tcp"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_port", "8080"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_protocol", "false"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-tcp-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("tcp")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_port"), knownvalue.Int32Exact(8080)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_protocol"), knownvalue.Bool(false)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+				},
 			},
 			{
 				// Update and Read testing
 				Config: testAccResourceConfigTCPNonHTTPUpdated(9090),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_port", "9090"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_protocol", "true"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_protocol_version", "2"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_port"), knownvalue.Int32Exact(9090)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_protocol"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_protocol_version"), knownvalue.Int32Exact(2)),
+				},
 			},
 		},
 	})
@@ -92,21 +95,21 @@ func TestAccResource_UDPNonHTTP(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigUDPNonHTTP(8081),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-udp-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "udp"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_port", "8081"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_protocol", "false"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-udp-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("udp")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_port"), knownvalue.Int32Exact(8081)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_protocol"), knownvalue.Bool(false)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+				},
 			},
 			{
 				// Update and Read testing
 				Config: testAccResourceConfigUDPNonHTTPUpdated(9091),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "udp"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "proxy_port", "9091"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("udp")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_port"), knownvalue.Int32Exact(9091)),
+				},
 			},
 		},
 	})
@@ -124,20 +127,20 @@ func TestAccResource_WithRoles(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigWithRoles(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "sso", "true"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-roles-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "roles.#", "1"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("sso"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-roles-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("roles"), knownvalue.ListSizeExact(1)),
+				},
 			},
 			{
 				// Update and Read testing
 				Config: testAccResourceConfigWithRolesUpdated(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "sso", "true"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-roles-resource-updated"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "roles.#", "0"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("sso"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-roles-resource-updated")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("roles"), knownvalue.ListSizeExact(0)),
+				},
 			},
 		},
 	})
@@ -155,13 +158,15 @@ func TestAccResource_WithHeaders(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigWithHeaders(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "headers.#", "2"),
-					resource.TestCheckTypeSetElemNestedAttrs("pangolin_resource.test", "headers.*", map[string]string{
-						"name":  "X-Custom-Header",
-						"value": "custom-value",
-					}),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("headers"), knownvalue.ListSizeExact(2)),
+					// The legacy check matched ANY element regardless of
+					// position, so listContains keeps that order independence.
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("headers"), listContains(knownvalue.ObjectPartial(map[string]knownvalue.Check{
+						"name":  knownvalue.StringExact("X-Custom-Header"),
+						"value": knownvalue.StringExact("custom-value"),
+					}))),
+				},
 			},
 		},
 	})
@@ -179,15 +184,15 @@ func TestAccResource_SSH(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigSSH(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-ssh-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "ssh"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-ssh"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-ssh-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("ssh")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-ssh")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+				},
 			},
 		},
 	})
@@ -205,15 +210,15 @@ func TestAccResource_RDP(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigRDP(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-rdp-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "rdp"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-rdp"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-rdp-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("rdp")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-rdp")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+				},
 			},
 		},
 	})
@@ -231,15 +236,15 @@ func TestAccResource_VNC(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigVNC(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-vnc-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "vnc"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-vnc"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-vnc-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("vnc")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-vnc")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+				},
 			},
 		},
 	})
@@ -257,15 +262,15 @@ func TestAccResource_Inference(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigInference(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-inference-resource"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "inference"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-inference"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
-					resource.TestCheckResourceAttrSet("pangolin_resource.test", "nice_id"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "enabled", "true"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-inference-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("inference")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-inference")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+				},
 			},
 		},
 	})
@@ -274,14 +279,14 @@ func TestAccResource_Inference(t *testing.T) {
 // testAccResourceDisappearsChecks asserts the resource's core attributes. The
 // out-of-band delete is added only by the step that expects a non-empty plan
 // afterwards.
-func testAccResourceDisappearsChecks() resource.TestCheckFunc {
-	return resource.ComposeAggregateTestCheckFunc(
-		resource.TestCheckResourceAttr("pangolin_resource.test", "name", "test-disappears-resource"),
-		resource.TestCheckResourceAttr("pangolin_resource.test", "mode", "http"),
-		resource.TestCheckResourceAttr("pangolin_resource.test", "subdomain", "test-disappears"),
-		resource.TestCheckResourceAttr("pangolin_resource.test", "domain_id", "local"),
-		resource.TestCheckResourceAttrSet("pangolin_resource.test", "id"),
-	)
+func testAccResourceDisappearsChecks() []statecheck.StateCheck {
+	return []statecheck.StateCheck{
+		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-disappears-resource")),
+		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("http")),
+		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-disappears")),
+		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
+		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+	}
 }
 
 // The out-of-band delete proves Read removes state and that CheckDestroy must
@@ -297,20 +302,20 @@ func TestAccResource_Disappears(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				// The out-of-band delete during Check makes this step's final
-				// plan non-empty: the resource must be recreated. Disappears
-				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
+				// The out-of-band delete in the state checks makes this step's
+				// final plan non-empty: the resource must be recreated.
+				// Disappears scenario:
+				// https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
 				Config: testAccResourceConfigDisappears(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					testAccResourceDisappearsChecks(),
-					testAccDeleteOutOfBand("pangolin_resource", "pangolin_resource.test", testAccDeleteResourceOutOfBand),
+				ConfigStateChecks: append(testAccResourceDisappearsChecks(),
+					testAccDeleteOutOfBandStateCheck("pangolin_resource", "pangolin_resource.test", testAccDeleteResourceOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the resource the out-of-band delete removed.
-				Config: testAccResourceConfigDisappears(),
-				Check:  testAccResourceDisappearsChecks(),
+				Config:            testAccResourceConfigDisappears(),
+				ConfigStateChecks: testAccResourceDisappearsChecks(),
 			},
 		},
 		// Destroy testing: the resource must be verifiably absent from the API
@@ -673,20 +678,24 @@ func TestAccResource_WithEmailWhitelist(t *testing.T) {
 			{
 				// Create and Read testing
 				Config: testAccResourceConfigWithEmailWhitelist(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "email_whitelist_enabled", "true"),
-					resource.TestCheckResourceAttr("pangolin_resource.test", "email_whitelist.#", "2"),
-					resource.TestCheckTypeSetElemAttr("pangolin_resource.test", "email_whitelist.*", "test@example.com"),
-					resource.TestCheckTypeSetElemAttr("pangolin_resource.test", "email_whitelist.*", "admin@example.com"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist_enabled"), knownvalue.Bool(true)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist"), knownvalue.ListSizeExact(2)),
+					// Membership is order independent, as the legacy
+					// "email_whitelist.*" checks were.
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist"), listContains(
+						knownvalue.StringExact("test@example.com"),
+						knownvalue.StringExact("admin@example.com"),
+					)),
+				},
 			},
 			{
 				// Update and Read testing
 				Config: testAccResourceConfigWithEmailWhitelistUpdated(),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("pangolin_resource.test", "email_whitelist.#", "1"),
-					resource.TestCheckTypeSetElemAttr("pangolin_resource.test", "email_whitelist.*", "admin@example.com"),
-				),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist"), knownvalue.ListSizeExact(1)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist"), listContains(knownvalue.StringExact("admin@example.com"))),
+				},
 			},
 		},
 	})
