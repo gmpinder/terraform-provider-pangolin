@@ -1,6 +1,6 @@
 # Local skills
 
-One skill per Terraform object implemented by terraform-provider-pangolin, plus cross-cutting skills (`provider-defects`, `provider-docs`). Each object SKILL.md summarizes the object for practitioners; `reference/internals.md` carries the cited schema, endpoints, error strings, and code discrepancies. Descriptions stay terse and name a single trigger; every trigger token a skill answers to lives in the table below.
+One skill per Terraform object implemented by terraform-provider-pangolin, plus cross-cutting skills (`provider-defects`, `provider-docs`, `provider-test-env`, `provider-test-migration`). Each object SKILL.md summarizes the object for practitioners; `reference/internals.md` carries the cited schema, endpoints, error strings, and code discrepancies. Descriptions stay terse and name a single trigger; every trigger token a skill answers to lives in the table below.
 
 | Skill | Object | Trigger |
 |---|---|---|
@@ -15,3 +15,5 @@ One skill per Terraform object implemented by terraform-provider-pangolin, plus 
 | `pangolin-idp` | `resource "pangolin_idp"` | managing a global OIDC IdP; `resource_idp.go`; the broken `IdpPost` struct; `Error updating Idp`; `PUT /idp/oidc` |
 | `provider-defects` | (cross-cutting) | maintenance ledger of recorded holes; `IdpPost`; unmodeled `responseHeaders`; `no replacement role found` delete guard; `nice_id` regex; `UpgradeState` test gap; objects with no test file |
 | `provider-docs` | (cross-cutting) | docs and examples generation; `make docs`; tfplugindocs; example captions; `#` labels in `examples/` `.tf` files; rendered-docs drift |
+| `provider-test-env` | (cross-cutting) | running `make test-acc` in a fresh worktree; `make test-reset` fails at `cp tests/fixtures/db.sqlite.gold`; gitignored `tests/env/config/db/`; `make test-env-up` creates `db/`, `logs/`, `traefik/`; `openapi.yaml` regenerated on bring-up |
+| `provider-test-migration` | (cross-cutting) | migrating `Check:` to `ConfigStateChecks`; `TestCheckResourceAttr`; `TestCheckTypeSetElemAttr`; `knownvalue.SetPartial` consumes elements; `json.Number` digits; `listContains`; out-of-band delete in `TestAcc*_Disappears` |
