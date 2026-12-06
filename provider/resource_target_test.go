@@ -18,20 +18,27 @@ func TestAccTarget_Basic(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The parent resource and site fixture identities embed a random token
+	// so parallel runs never share them.
+	rName := testRandToken()
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccTargetConfig("10.0.0.1", 80),
+				Config: testAccTargetConfig("10.0.0.1", 80, rName),
 				ConfigStateChecks: []statecheck.StateCheck{
+					// The site's server-allocated subnet must be present, even
+					// with concurrent tests allocating their own.
+					statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("address"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("ip"), knownvalue.StringExact("10.0.0.1")),
 					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("port"), knownvalue.Int32Exact(80)),
 					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 				},
 			},
 			{
-				Config: testAccTargetConfig("10.0.0.2", 443),
+				Config: testAccTargetConfig("10.0.0.2", 443, rName),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("ip"), knownvalue.StringExact("10.0.0.2")),
 					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("port"), knownvalue.Int32Exact(443)),
@@ -70,7 +77,11 @@ func TestAccTarget_Disappears(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The parent resource and site fixture identities embed a random token
+	// so parallel runs never share them.
+	rName := testRandToken()
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -79,7 +90,7 @@ func TestAccTarget_Disappears(t *testing.T) {
 				// The out-of-band delete in the state checks makes this step's
 				// final plan non-empty: the target must be recreated. Disappears
 				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
-				Config: testAccTargetConfigDisappears(),
+				Config: testAccTargetConfigDisappears(rName),
 				ConfigStateChecks: append(testAccTargetDisappearsChecks(),
 					testAccDeleteOutOfBandStateCheck("pangolin_target", "pangolin_target.test", testAccDeleteTargetOutOfBand),
 				),
@@ -87,7 +98,7 @@ func TestAccTarget_Disappears(t *testing.T) {
 			},
 			{
 				// Recreate the target the out-of-band delete removed.
-				Config:            testAccTargetConfigDisappears(),
+				Config:            testAccTargetConfigDisappears(rName),
 				ConfigStateChecks: testAccTargetDisappearsChecks(),
 			},
 		},
@@ -97,7 +108,7 @@ func TestAccTarget_Disappears(t *testing.T) {
 	})
 }
 
-func testAccTargetConfigDisappears() string {
+func testAccTargetConfigDisappears(rName string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -106,25 +117,25 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id    = %[3]q
-    name      = "target-disappears-app"
+    name      = "target-disappears-app-%[4]s"
     mode      = "http"
-    subdomain = "target-disappears"
+    subdomain = "target-disappears-%[4]s"
     domain_id = "local"
 }
 
 resource "pangolin_site" "test" {
-    name = "test"
+    name = "target-site-%[4]s"
     org_id = %[3]q
 }
 
 resource "pangolin_target" "test" {
     resource_id = pangolin_resource.test.id
     site_id     = pangolin_site.test.id
-    ip          = %[4]q
-    port        = %[5]d
+    ip          = %[5]q
+    port        = %[6]d
     enabled     = true
 }
-`, testURL, testToken, testOrgID, "10.0.0.1", 80)
+`, testURL, testToken, testOrgID, rName, "10.0.0.1", 80)
 }
 
 // testAccCheckTargetGone asks the API for the target and returns nil only when the
@@ -145,7 +156,7 @@ func testAccCheckTargetGone(id string, attributes map[string]string) error {
 	return nil
 }
 
-func testAccTargetConfig(ip string, port int) string {
+func testAccTargetConfig(ip string, port int, rName string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
 	base_url = %[1]q
@@ -154,14 +165,14 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
 	org_id    = %[3]q
-	name      = "target-test-app"
+	name      = "target-test-app-%[6]s"
 	mode      = "http"
-	subdomain = "target-test"
+	subdomain = "target-test-%[6]s"
 	domain_id = "local"
 }
 
 resource "pangolin_site" "test" {
-	name = "test"
+	name = "target-site-%[6]s"
 	org_id = %[3]q
 }
 
@@ -193,5 +204,5 @@ resource "pangolin_target" "test_healthcheck" {
 	}
 
 }
-`, testURL, testToken, testOrgID, ip, port)
+`, testURL, testToken, testOrgID, ip, port, rName)
 }

@@ -18,23 +18,31 @@ func TestAccIDPOidc_Basic(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The idp name and client credentials embed a random token so parallel
+	// runs never share the fixture identity.
+	rName := testRandToken()
+	idpName := fmt.Sprintf("test-idp-%s", rName)
+	clientID := fmt.Sprintf("test-client-id-%s", rName)
+	clientSecret := fmt.Sprintf("test-client-secret-%s", rName)
+	updatedName := fmt.Sprintf("test-idp-updated-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccIDPOidcConfig(),
+				Config: testAccIDPOidcConfig(idpName, clientID, clientSecret),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact("test-idp")),
-					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_id"), knownvalue.StringExact("test-client-id")),
-					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_secret"), knownvalue.StringExact("test-client-secret")),
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact(idpName)),
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_id"), knownvalue.StringExact(clientID)),
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_secret"), knownvalue.StringExact(clientSecret)),
 					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 				},
 			},
 			{
-				Config: testAccIDPOidcConfigUpdated(),
+				Config: testAccIDPOidcConfigUpdated(updatedName, clientID, clientSecret),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact("test-idp-updated")),
+					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact(updatedName)),
 					statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("scopes"), knownvalue.StringExact("openid profile email")),
 				},
 			},
@@ -42,7 +50,7 @@ func TestAccIDPOidc_Basic(t *testing.T) {
 	})
 }
 
-func testAccIDPOidcConfig() string {
+func testAccIDPOidcConfig(name, clientID, clientSecret string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -50,18 +58,18 @@ provider "pangolin" {
 }
 
 resource "pangolin_idp" "test" {
-    name        = "test-idp"
-    client_id   = "test-client-id"
-    client_secret = "test-client-secret"
+    name        = %[3]q
+    client_id   = %[4]q
+    client_secret = %[5]q
     auth_url    = "https://example.com/oauth2/auth"
     token_url   = "https://example.com/oauth2/token"
     identifier_path = "sub"
     scopes      = "openid"
 }
-`, testURL, testToken)
+`, testURL, testToken, name, clientID, clientSecret)
 }
 
-func testAccIDPOidcConfigUpdated() string {
+func testAccIDPOidcConfigUpdated(name, clientID, clientSecret string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -69,15 +77,15 @@ provider "pangolin" {
 }
 
 resource "pangolin_idp" "test" {
-    name        = "test-idp-updated"
-    client_id   = "test-client-id"
-    client_secret = "test-client-secret"
+    name        = %[3]q
+    client_id   = %[4]q
+    client_secret = %[5]q
     auth_url    = "https://example.com/oauth2/auth"
     token_url   = "https://example.com/oauth2/token"
     identifier_path = "sub"
     scopes      = "openid profile email"
 }
-`, testURL, testToken)
+`, testURL, testToken, name, clientID, clientSecret)
 }
 
 // testAccDeleteIdpOutOfBand issues the DELETE a non-Terraform actor would issue
@@ -92,13 +100,14 @@ func testAccDeleteIdpOutOfBand(id string, attributes map[string]string) error {
 	return client.NewClient(testURL, testToken).DeleteOIDCIdP(own)
 }
 
-// testAccIDPOidcDisappearsChecks asserts the idp's attributes. The out-of-band
-// delete is added only by the step that expects a non-empty plan afterwards.
-func testAccIDPOidcDisappearsChecks() []statecheck.StateCheck {
+// testAccIDPOidcDisappearsChecks asserts the idp's attributes for the idp
+// named name. The out-of-band delete is added only by the step that expects a
+// non-empty plan afterwards.
+func testAccIDPOidcDisappearsChecks(name, clientID, clientSecret string) []statecheck.StateCheck {
 	return []statecheck.StateCheck{
-		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact("test-idp")),
-		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_id"), knownvalue.StringExact("test-client-id")),
-		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_secret"), knownvalue.StringExact("test-client-secret")),
+		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
+		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_id"), knownvalue.StringExact(clientID)),
+		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("client_secret"), knownvalue.StringExact(clientSecret)),
 		statecheck.ExpectKnownValue("pangolin_idp.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 	}
 }
@@ -110,7 +119,14 @@ func TestAccIDPOidc_Disappears(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The idp name and client credentials embed a random token so parallel
+	// runs never share the fixture identity.
+	rName := testRandToken()
+	idpName := fmt.Sprintf("test-idp-%s", rName)
+	clientID := fmt.Sprintf("test-client-id-%s", rName)
+	clientSecret := fmt.Sprintf("test-client-secret-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -119,16 +135,16 @@ func TestAccIDPOidc_Disappears(t *testing.T) {
 				// The out-of-band delete in the state checks makes this step's
 				// final plan non-empty: the idp must be recreated. Disappears
 				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
-				Config: testAccIDPOidcConfig(),
-				ConfigStateChecks: append(testAccIDPOidcDisappearsChecks(),
+				Config: testAccIDPOidcConfig(idpName, clientID, clientSecret),
+				ConfigStateChecks: append(testAccIDPOidcDisappearsChecks(idpName, clientID, clientSecret),
 					testAccDeleteOutOfBandStateCheck("pangolin_idp", "pangolin_idp.test", testAccDeleteIdpOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the idp the out-of-band delete removed.
-				Config:            testAccIDPOidcConfig(),
-				ConfigStateChecks: testAccIDPOidcDisappearsChecks(),
+				Config:            testAccIDPOidcConfig(idpName, clientID, clientSecret),
+				ConfigStateChecks: testAccIDPOidcDisappearsChecks(idpName, clientID, clientSecret),
 			},
 		},
 		// Destroy testing: the idp must be verifiably absent from the API

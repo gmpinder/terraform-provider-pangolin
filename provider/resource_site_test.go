@@ -24,15 +24,19 @@ func testAccDeleteSiteOutOfBand(id string, attributes map[string]string) error {
 	return client.NewClient(testURL, testToken).DeleteSite(own)
 }
 
-// testAccSiteDisappearsChecks asserts the site's attributes. The out-of-band
-// delete is added only by the step that expects a non-empty plan afterwards.
-func testAccSiteDisappearsChecks() []statecheck.StateCheck {
+// testAccSiteDisappearsChecks asserts the site's attributes for the site named
+// siteName. The out-of-band delete is added only by the step that expects a
+// non-empty plan afterwards.
+func testAccSiteDisappearsChecks(siteName string) []statecheck.StateCheck {
 	return []statecheck.StateCheck{
 		// The site's name and org_id are set by the config, and its id is
-		// assigned by the API on create.
-		statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("name"), knownvalue.StringExact("test-site-gone")),
+		// assigned by the API on create. The address is the subnet the
+		// server allocates, so a not-null address proves the allocation
+		// happened even with concurrent tests claiming subnets.
+		statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("name"), knownvalue.StringExact(siteName)),
 		statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("org_id"), knownvalue.StringExact(testOrgID)),
 		statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+		statecheck.ExpectKnownValue("pangolin_site.test", tfjsonpath.New("address"), knownvalue.NotNull()),
 	}
 }
 
@@ -43,7 +47,12 @@ func TestAccSite_Disappears(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The site name embeds a random token so parallel runs never share the
+	// fixture identity.
+	rName := testRandToken()
+	siteName := fmt.Sprintf("test-site-gone-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -52,16 +61,16 @@ func TestAccSite_Disappears(t *testing.T) {
 				// The out-of-band delete in the state checks makes this step's
 				// final plan non-empty: the site must be recreated. Disappears
 				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
-				Config: testAccSiteConfigDisappears(),
-				ConfigStateChecks: append(testAccSiteDisappearsChecks(),
+				Config: testAccSiteConfigDisappears(siteName),
+				ConfigStateChecks: append(testAccSiteDisappearsChecks(siteName),
 					testAccDeleteOutOfBandStateCheck("pangolin_site", "pangolin_site.test", testAccDeleteSiteOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the site the out-of-band delete removed.
-				Config:            testAccSiteConfigDisappears(),
-				ConfigStateChecks: testAccSiteDisappearsChecks(),
+				Config:            testAccSiteConfigDisappears(siteName),
+				ConfigStateChecks: testAccSiteDisappearsChecks(siteName),
 			},
 		},
 		// Destroy testing: the site must be verifiably absent from the API
@@ -72,7 +81,7 @@ func TestAccSite_Disappears(t *testing.T) {
 	})
 }
 
-func testAccSiteConfigDisappears() string {
+func testAccSiteConfigDisappears(siteName string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -80,10 +89,10 @@ provider "pangolin" {
 }
 
 resource "pangolin_site" "test" {
-    name   = "test-site-gone"
+    name   = %[4]q
     org_id = %[3]q
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, siteName)
 }
 
 // testAccCheckSiteGone asks the API for the site and returns nil only when the

@@ -18,27 +18,35 @@ func TestAccRole_Basic(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The role name and description embed a random token so parallel runs
+	// never share the fixture identity.
+	rName := testRandToken()
+	name := fmt.Sprintf("Test Role %s", rName)
+	description := fmt.Sprintf("Test Description %s", rName)
+	updatedName := fmt.Sprintf("Updated Role %s", rName)
+	updatedDescription := fmt.Sprintf("Updated Description %s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			// Create and Read testing
 			{
 				//
-				Config: testAccRoleConfig("Test Role", "Test Description"),
+				Config: testAccRoleConfig(name, description),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact("Test Role")),
-					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact("Test Description")),
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact(description)),
 					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 				},
 			},
 			// Update and Read testing
 			{
 				//
-				Config: testAccRoleConfig("Updated Role", "Updated Description"),
+				Config: testAccRoleConfig(updatedName, updatedDescription),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact("Updated Role")),
-					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact("Updated Description")),
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact(updatedName)),
+					statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact(updatedDescription)),
 				},
 			},
 			// Delete testing automatically occurs in TestCase
@@ -61,16 +69,17 @@ resource "pangolin_role" "test" {
 `, testURL, testToken, testOrgID, name, description)
 }
 
-// testAccRoleDisappearsChecks asserts the role's attributes. The out-of-band
-// delete is added only by the step that expects a non-empty plan afterwards.
-func testAccRoleDisappearsChecks() []statecheck.StateCheck {
+// testAccRoleDisappearsChecks asserts the role's attributes for the role named
+// name. The out-of-band delete is added only by the step that expects a
+// non-empty plan afterwards.
+func testAccRoleDisappearsChecks(name, description string) []statecheck.StateCheck {
 	return []statecheck.StateCheck{
 		//
 		// The name and description below must match testAccRoleConfig's
 		// arguments in the TestAccRole_Disappears steps.
 		//
-		statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact("Disappears Role")),
-		statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact("Disappears Description")),
+		statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
+		statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("description"), knownvalue.StringExact(description)),
 		statecheck.ExpectKnownValue("pangolin_role.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 	}
 }
@@ -99,7 +108,13 @@ func TestAccRole_Disappears(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The role name and description embed a random token so parallel runs
+	// never share the fixture identity.
+	rName := testRandToken()
+	name := fmt.Sprintf("Disappears Role %s", rName)
+	description := fmt.Sprintf("Disappears Description %s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -111,8 +126,8 @@ func TestAccRole_Disappears(t *testing.T) {
 				//
 				// The name and description below must match testAccRoleDisappearsChecks.
 				//
-				Config: testAccRoleConfig("Disappears Role", "Disappears Description"),
-				ConfigStateChecks: append(testAccRoleDisappearsChecks(),
+				Config: testAccRoleConfig(name, description),
+				ConfigStateChecks: append(testAccRoleDisappearsChecks(name, description),
 					testAccDeleteOutOfBandStateCheck("pangolin_role", "pangolin_role.test", testAccDeleteRoleOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
@@ -120,8 +135,8 @@ func TestAccRole_Disappears(t *testing.T) {
 			{
 				// Recreate the role the out-of-band delete removed, exercising the
 				// Read not-found path.
-				Config:            testAccRoleConfig("Disappears Role", "Disappears Description"),
-				ConfigStateChecks: testAccRoleDisappearsChecks(),
+				Config:            testAccRoleConfig(name, description),
+				ConfigStateChecks: testAccRoleDisappearsChecks(name, description),
 			},
 		},
 		// Destroy testing: the role must be verifiably absent from the API

@@ -12,6 +12,7 @@ import (
 	tfjson "github.com/hashicorp/terraform-json"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
@@ -39,6 +40,15 @@ func testAccPreCheck(t *testing.T) {
 	if err != nil {
 		t.Fatalf("API unreachable or invalid credentials: %v", err)
 	}
+}
+
+// testRandToken returns the per-test fixture token. The tokens interpolate
+// into hostname-shaped values (subdomains, aliases, destination domains), so
+// the charset is lowercase alphanumeric only: the usual mixed-case
+// alphanumerics would break if any layer of the stack normalized hostnames
+// to lowercase.
+func testRandToken() string {
+	return acctest.RandStringFromCharSet(10, "abcdefghijklmnopqrstuvwxyz0123456789")
 }
 
 // testAccCheckGoneAfterDestroy asserts that every object of the given Terraform

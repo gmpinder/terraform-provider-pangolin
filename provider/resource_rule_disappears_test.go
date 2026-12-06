@@ -50,7 +50,11 @@ func TestAccRule_Disappears(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The parent's subdomain and name embed a random token so parallel runs
+	// never share the fixture identity.
+	rName := testRandToken()
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -59,7 +63,7 @@ func TestAccRule_Disappears(t *testing.T) {
 				// The out-of-band delete in the state checks makes this step's
 				// final plan non-empty: the rule must be recreated. Disappears
 				// scenario: https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
-				Config: testAccRuleConfigDisappears(),
+				Config: testAccRuleConfigDisappears(rName),
 				ConfigStateChecks: append(testAccRuleDisappearsChecks(),
 					testAccDeleteOutOfBandStateCheck("pangolin_rule", "pangolin_rule.test", testAccDeleteRuleOutOfBand),
 				),
@@ -67,7 +71,7 @@ func TestAccRule_Disappears(t *testing.T) {
 			},
 			{
 				// Recreate the rule the out-of-band delete removed.
-				Config:            testAccRuleConfigDisappears(),
+				Config:            testAccRuleConfigDisappears(rName),
 				ConfigStateChecks: testAccRuleDisappearsChecks(),
 			},
 		},
@@ -77,7 +81,7 @@ func TestAccRule_Disappears(t *testing.T) {
 	})
 }
 
-func testAccRuleConfigDisappears() string {
+func testAccRuleConfigDisappears(rName string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -86,9 +90,9 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id      = %[3]q
-    name        = "test-rules-app"
+    name        = "test-rules-app-%[4]s"
     mode        = "http"
-    subdomain   = "test-rules"
+    subdomain   = "test-rules-%[4]s"
     domain_id   = "local"
     apply_rules = true
 }
@@ -100,7 +104,7 @@ resource "pangolin_rule" "test" {
     value       = "100.0.0.0/24"
     priority    = 1
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, rName)
 }
 
 // testAccCheckRuleGone asks the API for the rule and returns nil only when the

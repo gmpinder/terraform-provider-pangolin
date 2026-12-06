@@ -18,17 +18,25 @@ func TestAccResource_BasicHTTP(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The fixture identities embed a random token so parallel runs never
+	// share a subdomain or name.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-http-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-http-%s", rName)
+	updatedName := fmt.Sprintf("test-http-resource-updated-%s", rName)
+	updatedSubdomain := fmt.Sprintf("test-http-updated-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigBasic(),
+				Config: testAccResourceConfigBasic(name, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-http-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("http")),
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-http")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact(subdomain)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
@@ -37,9 +45,9 @@ func TestAccResource_BasicHTTP(t *testing.T) {
 			},
 			{
 				// Update and Read testing
-				Config: testAccResourceConfigUpdated(),
+				Config: testAccResourceConfigUpdated(updatedName, updatedSubdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-http-resource-updated")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(updatedName)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("ssl"), knownvalue.Bool(true)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("sticky_session"), knownvalue.Bool(true)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("block_access"), knownvalue.Bool(false)),
@@ -55,15 +63,20 @@ func TestAccResource_TCPNonHTTP(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The resource name embeds a random token so parallel runs never share
+	// the fixture identity. TCP mode has no subdomain.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-tcp-resource-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigTCPNonHTTP(8080),
+				Config: testAccResourceConfigTCPNonHTTP(name, 8080),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-tcp-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("tcp")),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_port"), knownvalue.Int32Exact(8080)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_protocol"), knownvalue.Bool(false)),
@@ -72,7 +85,7 @@ func TestAccResource_TCPNonHTTP(t *testing.T) {
 			},
 			{
 				// Update and Read testing
-				Config: testAccResourceConfigTCPNonHTTPUpdated(9090),
+				Config: testAccResourceConfigTCPNonHTTPUpdated(name, 9090),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_port"), knownvalue.Int32Exact(9090)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_protocol"), knownvalue.Bool(true)),
@@ -88,15 +101,20 @@ func TestAccResource_UDPNonHTTP(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The resource name embeds a random token so parallel runs never share
+	// the fixture identity. UDP mode has no subdomain.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-udp-resource-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigUDPNonHTTP(8081),
+				Config: testAccResourceConfigUDPNonHTTP(name, 8081),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-udp-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("udp")),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_port"), knownvalue.Int32Exact(8081)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_protocol"), knownvalue.Bool(false)),
@@ -105,7 +123,7 @@ func TestAccResource_UDPNonHTTP(t *testing.T) {
 			},
 			{
 				// Update and Read testing
-				Config: testAccResourceConfigUDPNonHTTPUpdated(9091),
+				Config: testAccResourceConfigUDPNonHTTPUpdated(name, 9091),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("udp")),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("proxy_port"), knownvalue.Int32Exact(9091)),
@@ -120,25 +138,34 @@ func TestAccResource_WithRoles(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The role and resource fixture identities embed a random token so
+	// parallel runs never share them.
+	rName := testRandToken()
+	roleName := fmt.Sprintf("Test %s", rName)
+	roleDescription := fmt.Sprintf("Test role %s", rName)
+	name := fmt.Sprintf("test-roles-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-roles-%s", rName)
+	updatedName := fmt.Sprintf("test-roles-resource-updated-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigWithRoles(),
+				Config: testAccResourceConfigWithRoles(roleName, roleDescription, name, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("sso"), knownvalue.Bool(true)),
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-roles-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("roles"), knownvalue.ListSizeExact(1)),
 				},
 			},
 			{
 				// Update and Read testing
-				Config: testAccResourceConfigWithRolesUpdated(),
+				Config: testAccResourceConfigWithRolesUpdated(updatedName, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("sso"), knownvalue.Bool(true)),
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-roles-resource-updated")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(updatedName)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("roles"), knownvalue.ListSizeExact(0)),
 				},
 			},
@@ -151,13 +178,20 @@ func TestAccResource_WithHeaders(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The resource fixture identities embed a random token so parallel runs
+	// never share them. The header contents themselves are content, not
+	// identities, and stay fixed.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-headers-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-headers-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigWithHeaders(),
+				Config: testAccResourceConfigWithHeaders(name, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("headers"), knownvalue.ListSizeExact(2)),
 					// The legacy check matched ANY element regardless of
@@ -177,18 +211,24 @@ func TestAccResource_SSH(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The fixture identities embed a random token so parallel runs never
+	// share them.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-ssh-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-ssh-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigSSH(),
+				Config: testAccResourceConfigSSH(name, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-ssh-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("ssh")),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-ssh")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact(subdomain)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
@@ -203,18 +243,24 @@ func TestAccResource_RDP(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The fixture identities embed a random token so parallel runs never
+	// share them.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-rdp-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-rdp-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigRDP(),
+				Config: testAccResourceConfigRDP(name, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-rdp-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("rdp")),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-rdp")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact(subdomain)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
@@ -229,18 +275,24 @@ func TestAccResource_VNC(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The fixture identities embed a random token so parallel runs never
+	// share them.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-vnc-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-vnc-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigVNC(),
+				Config: testAccResourceConfigVNC(name, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-vnc-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("vnc")),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-vnc")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact(subdomain)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
@@ -255,18 +307,24 @@ func TestAccResource_Inference(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The fixture identities embed a random token so parallel runs never
+	// share them.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-inference-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-inference-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigInference(),
+				Config: testAccResourceConfigInference(name, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-inference-resource")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("inference")),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
-					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-inference")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact(subdomain)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("nice_id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
@@ -276,14 +334,14 @@ func TestAccResource_Inference(t *testing.T) {
 	})
 }
 
-// testAccResourceDisappearsChecks asserts the resource's core attributes. The
-// out-of-band delete is added only by the step that expects a non-empty plan
-// afterwards.
-func testAccResourceDisappearsChecks() []statecheck.StateCheck {
+// testAccResourceDisappearsChecks asserts the resource's core attributes for
+// the resource named name with subdomain subdomain. The out-of-band delete is
+// added only by the step that expects a non-empty plan afterwards.
+func testAccResourceDisappearsChecks(name, subdomain string) []statecheck.StateCheck {
 	return []statecheck.StateCheck{
-		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact("test-disappears-resource")),
+		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
 		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("http")),
-		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact("test-disappears")),
+		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact(subdomain)),
 		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("domain_id"), knownvalue.StringExact("local")),
 		statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 	}
@@ -296,7 +354,13 @@ func TestAccResource_Disappears(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The fixture identities embed a random token so parallel runs never
+	// share them.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-disappears-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-disappears-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -306,16 +370,16 @@ func TestAccResource_Disappears(t *testing.T) {
 				// final plan non-empty: the resource must be recreated.
 				// Disappears scenario:
 				// https://developer.hashicorp.com/terraform/plugin/testing/testing-patterns#disappears-scenario
-				Config: testAccResourceConfigDisappears(),
-				ConfigStateChecks: append(testAccResourceDisappearsChecks(),
+				Config: testAccResourceConfigDisappears(name, subdomain),
+				ConfigStateChecks: append(testAccResourceDisappearsChecks(name, subdomain),
 					testAccDeleteOutOfBandStateCheck("pangolin_resource", "pangolin_resource.test", testAccDeleteResourceOutOfBand),
 				),
 				ExpectNonEmptyPlan: true,
 			},
 			{
 				// Recreate the resource the out-of-band delete removed.
-				Config:            testAccResourceConfigDisappears(),
-				ConfigStateChecks: testAccResourceDisappearsChecks(),
+				Config:            testAccResourceConfigDisappears(name, subdomain),
+				ConfigStateChecks: testAccResourceDisappearsChecks(name, subdomain),
 			},
 		},
 		// Destroy testing: the resource must be verifiably absent from the API
@@ -324,7 +388,7 @@ func TestAccResource_Disappears(t *testing.T) {
 	})
 }
 
-func testAccResourceConfigWithRolesUpdated() string {
+func testAccResourceConfigWithRolesUpdated(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -333,17 +397,17 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id                   = %[3]q
-    name                     = "test-roles-resource-updated"
+    name                     = %[4]q
     mode                     = "http"
-    subdomain                = "test-roles"
+    subdomain                = %[5]q
     domain_id                = "local"
     enabled                  = true
     sso                      = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigWithRoles() string {
+func testAccResourceConfigWithRoles(roleName, roleDescription, name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -352,24 +416,24 @@ provider "pangolin" {
 
 resource "pangolin_role" "test" {
   org_id      = %[3]q
-  name        = "Test"
-  description = "Test role"
+  name        = %[4]q
+  description = %[5]q
 }
 
 resource "pangolin_resource" "test" {
     org_id                   = %[3]q
-    name                     = "test-roles-resource"
+    name                     = %[6]q
     mode                     = "http"
-    subdomain                = "test-roles"
+    subdomain                = %[7]q
     domain_id                = "local"
     enabled                  = true
     sso                      = true
     roles                    = [pangolin_role.test.id]
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, roleName, roleDescription, name, subdomain)
 }
 
-func testAccResourceConfigWithEmailWhitelistUpdated() string {
+func testAccResourceConfigWithEmailWhitelistUpdated(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -378,18 +442,18 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id                   = %[3]q
-    name                     = "test-email-whitelist-resource"
+    name                     = %[4]q
     mode                     = "http"
-    subdomain                = "test-email-updated"
+    subdomain                = %[5]q
     domain_id                = "local"
     email_whitelist_enabled  = true
     email_whitelist          = ["admin@example.com"]
     enabled                  = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigUDPNonHTTPUpdated(port int) string {
+func testAccResourceConfigUDPNonHTTPUpdated(name string, port int) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -398,15 +462,15 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id                    = %[3]q
-    name                      = "test-udp-resource"
+    name                      = %[4]q
     mode                      = "udp"
-    proxy_port                = %[4]d
+    proxy_port                = %[5]d
     enabled                   = true
 }
-`, testURL, testToken, testOrgID, port)
+`, testURL, testToken, testOrgID, name, port)
 }
 
-func testAccResourceConfigUDPNonHTTP(port int) string {
+func testAccResourceConfigUDPNonHTTP(name string, port int) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -415,15 +479,15 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id     = %[3]q
-    name       = "test-udp-resource"
+    name       = %[4]q
     mode       = "udp"
-    proxy_port = %[4]d
+    proxy_port = %[5]d
     enabled    = true
 }
-`, testURL, testToken, testOrgID, port)
+`, testURL, testToken, testOrgID, name, port)
 }
 
-func testAccResourceConfigTCPNonHTTPUpdated(port int) string {
+func testAccResourceConfigTCPNonHTTPUpdated(name string, port int) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -432,17 +496,17 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id                    = %[3]q
-    name                      = "test-tcp-resource"
+    name                      = %[4]q
     mode                      = "tcp"
-    proxy_port                = %[4]d
+    proxy_port                = %[5]d
     proxy_protocol            = true
     proxy_protocol_version    = 2
     enabled                   = true
 }
-`, testURL, testToken, testOrgID, port)
+`, testURL, testToken, testOrgID, name, port)
 }
 
-func testAccResourceConfigTCPNonHTTP(port int) string {
+func testAccResourceConfigTCPNonHTTP(name string, port int) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -451,15 +515,15 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id            = %[3]q
-    name              = "test-tcp-resource"
+    name              = %[4]q
     mode              = "tcp"
-    proxy_port        = %[4]d
+    proxy_port        = %[5]d
     enabled           = true
 }
-`, testURL, testToken, testOrgID, port)
+`, testURL, testToken, testOrgID, name, port)
 }
 
-func testAccResourceConfigUpdated() string {
+func testAccResourceConfigUpdated(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -468,9 +532,9 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id              = %[3]q
-    name                = "test-http-resource-updated"
+    name                = %[4]q
     mode                = "http"
-    subdomain           = "test-http-updated"
+    subdomain           = %[5]q
     domain_id           = "local"
     ssl                 = true
     sticky_session      = true
@@ -478,10 +542,10 @@ resource "pangolin_resource" "test" {
     sso                 = false
     enabled             = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigDisappears() string {
+func testAccResourceConfigDisappears(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -490,13 +554,13 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id    = %[3]q
-    name      = "test-disappears-resource"
+    name      = %[4]q
     mode      = "http"
-    subdomain = "test-disappears"
+    subdomain = %[5]q
     domain_id = "local"
     enabled   = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
 // testAccDeleteResourceOutOfBand issues the DELETE a non-Terraform actor would
@@ -528,7 +592,7 @@ func testAccCheckResourceGone(id string, attributes map[string]string) error {
 	return nil
 }
 
-func testAccResourceConfigBasic() string {
+func testAccResourceConfigBasic(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -537,15 +601,15 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id    = %[3]q
-    name      = "test-http-resource"
+    name      = %[4]q
     mode      = "http"
-    subdomain = "test-http"
+    subdomain = %[5]q
     domain_id = "local"
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigWithEmailWhitelist() string {
+func testAccResourceConfigWithEmailWhitelist(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -554,18 +618,18 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id                   = %[3]q
-    name                     = "test-email-whitelist-resource"
+    name                     = %[4]q
     mode                     = "http"
-    subdomain                = "test-email"
+    subdomain                = %[5]q
     domain_id                = "local"
     email_whitelist_enabled  = true
     email_whitelist          = ["test@example.com", "admin@example.com"]
     enabled                  = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigWithHeaders() string {
+func testAccResourceConfigWithHeaders(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -574,9 +638,9 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id            = %[3]q
-    name              = "test-headers-resource"
+    name              = %[4]q
     mode              = "http"
-    subdomain         = "test-headers"
+    subdomain         = %[5]q
     domain_id         = "local"
     enabled           = true
 
@@ -591,10 +655,10 @@ resource "pangolin_resource" "test" {
         }
     ]
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigInference() string {
+func testAccResourceConfigInference(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -603,16 +667,16 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id    = %[3]q
-    name      = "test-inference-resource"
+    name      = %[4]q
     mode      = "inference"
-    subdomain = "test-inference"
+    subdomain = %[5]q
     domain_id = "local"
     enabled   = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigVNC() string {
+func testAccResourceConfigVNC(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -621,16 +685,16 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id    = %[3]q
-    name      = "test-vnc-resource"
+    name      = %[4]q
     mode      = "vnc"
-    subdomain = "test-vnc"
+    subdomain = %[5]q
     domain_id = "local"
     enabled   = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigRDP() string {
+func testAccResourceConfigRDP(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -639,16 +703,16 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id    = %[3]q
-    name      = "test-rdp-resource"
+    name      = %[4]q
     mode      = "rdp"
-    subdomain = "test-rdp"
+    subdomain = %[5]q
     domain_id = "local"
     enabled   = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
-func testAccResourceConfigSSH() string {
+func testAccResourceConfigSSH(name, subdomain string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -657,13 +721,13 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id    = %[3]q
-    name      = "test-ssh-resource"
+    name      = %[4]q
     mode      = "ssh"
-    subdomain = "test-ssh"
+    subdomain = %[5]q
     domain_id = "local"
     enabled   = true
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, name, subdomain)
 }
 
 func TestAccResource_WithEmailWhitelist(t *testing.T) {
@@ -671,13 +735,21 @@ func TestAccResource_WithEmailWhitelist(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
-	resource.Test(t, resource.TestCase{
+	// The fixture identities embed a random token so parallel runs never
+	// share them. The whitelist addresses themselves are content, not
+	// identities, and stay fixed.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-email-whitelist-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-email-%s", rName)
+	updatedSubdomain := fmt.Sprintf("test-email-updated-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccResourceConfigWithEmailWhitelist(),
+				Config: testAccResourceConfigWithEmailWhitelist(name, subdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist_enabled"), knownvalue.Bool(true)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist"), knownvalue.ListSizeExact(2)),
@@ -691,7 +763,7 @@ func TestAccResource_WithEmailWhitelist(t *testing.T) {
 			},
 			{
 				// Update and Read testing
-				Config: testAccResourceConfigWithEmailWhitelistUpdated(),
+				Config: testAccResourceConfigWithEmailWhitelistUpdated(name, updatedSubdomain),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist"), knownvalue.ListSizeExact(1)),
 					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("email_whitelist"), listContains(knownvalue.StringExact("admin@example.com"))),

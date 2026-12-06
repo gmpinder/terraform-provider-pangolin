@@ -18,6 +18,10 @@ func TestAccRule_Basic(t *testing.T) {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
 	}
 
+	// rName randomizes the parent fixture identity so parallel runs never
+	// share it.
+	rName := testRandToken()
+
 	// ruleID pins the id the API assigns at create time across every step.
 	// The docs now tell users to address a rule as resource_id/rule_id
 	// (docs/resources/rule.md "## Import", from
@@ -27,14 +31,14 @@ func TestAccRule_Basic(t *testing.T) {
 	ruleID := statecheck.CompareValue(compare.ValuesSame())
 
 	// Create and Read testing
-	resource.Test(t, resource.TestCase{
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckGoneAfterDestroy("pangolin_rule", testAccCheckRuleGone),
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccRuleConfigBasic(),
+				Config: testAccRuleConfigBasic(rName),
 				ConfigStateChecks: []statecheck.StateCheck{
 					ruleID.AddStateValue("pangolin_rule.test", tfjsonpath.New("id")),
 					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("action"), knownvalue.StringExact("DROP")),
@@ -48,7 +52,7 @@ func TestAccRule_Basic(t *testing.T) {
 			},
 			{
 				// Update and Read testing
-				Config: testAccRuleConfigUpdated(),
+				Config: testAccRuleConfigUpdated(rName),
 				ConfigStateChecks: []statecheck.StateCheck{
 					ruleID.AddStateValue("pangolin_rule.test", tfjsonpath.New("id")),
 					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("priority"), knownvalue.Int32Exact(0)),
@@ -83,14 +87,18 @@ func TestAccRule_Region(t *testing.T) {
 
 	// One step proving the widened match enum: REGION is accepted and the
 	// upstream validator only rejects values it cannot parse as a region.
-	resource.Test(t, resource.TestCase{
+	// rName randomizes the parent fixture identity so parallel runs never
+	// share it.
+	rName := testRandToken()
+
+	resource.ParallelTest(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		CheckDestroy:             testAccCheckGoneAfterDestroy("pangolin_rule", testAccCheckRuleGone),
 		Steps: []resource.TestStep{
 			{
 				// Create and Read testing
-				Config: testAccRuleConfigRegion(),
+				Config: testAccRuleConfigRegion(rName),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("action"), knownvalue.StringExact("DROP")),
 					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("match"), knownvalue.StringExact("REGION")),
@@ -133,7 +141,7 @@ func testAccRuleImportIdentifier(resourceName string) resource.ImportStateIdFunc
 	}
 }
 
-func testAccRuleConfigBasic() string {
+func testAccRuleConfigBasic(rName string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -142,9 +150,9 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id      = %[3]q
-    name        = "test-rules-app"
+    name        = "test-rules-app-%[4]s"
     mode        = "http"
-    subdomain   = "test-rules"
+    subdomain   = "test-rules-%[4]s"
     domain_id   = "local"
     apply_rules = true
 }
@@ -156,10 +164,10 @@ resource "pangolin_rule" "test" {
     value       = "100.0.0.0/24"
     priority    = 1
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, rName)
 }
 
-func testAccRuleConfigUpdated() string {
+func testAccRuleConfigUpdated(rName string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -168,9 +176,9 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id      = %[3]q
-    name        = "test-rules-app"
+    name        = "test-rules-app-%[4]s"
     mode        = "http"
-    subdomain   = "test-rules"
+    subdomain   = "test-rules-%[4]s"
     domain_id   = "local"
     apply_rules = true
 }
@@ -183,10 +191,10 @@ resource "pangolin_rule" "test" {
     priority    = 0
     enabled     = false
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, rName)
 }
 
-func testAccRuleConfigRegion() string {
+func testAccRuleConfigRegion(rName string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {
     base_url = %[1]q
@@ -195,9 +203,9 @@ provider "pangolin" {
 
 resource "pangolin_resource" "test" {
     org_id      = %[3]q
-    name        = "test-rules-region-app"
+    name        = "test-rules-region-app-%[4]s"
     mode        = "http"
-    subdomain   = "test-rules-region"
+    subdomain   = "test-rules-region-%[4]s"
     domain_id   = "local"
     apply_rules = true
 }
@@ -209,5 +217,5 @@ resource "pangolin_rule" "test" {
     value       = "021"
     priority    = 2
 }
-`, testURL, testToken, testOrgID)
+`, testURL, testToken, testOrgID, rName)
 }
