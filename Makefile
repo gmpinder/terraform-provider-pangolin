@@ -1,5 +1,12 @@
 .PHONY: test-env-up test-env-down test-env-clean test-acc test-acc-one test-acc-debug test-acc-trace docs
 
+# Acceptance-test CLI resolution: prefer OpenTofu, then Terraform from PATH.
+# If neither is installed TF_CLI is empty, the environment variable is passed
+# through empty, and terraform-plugin-testing falls back to downloading the
+# latest Terraform — the old behavior: slow, and it races under ParallelTest,
+# so install one of the two. Override per run with: make TF_CLI=/path/to/cli
+TF_CLI ?= $(shell command -v tofu 2>/dev/null || command -v terraform 2>/dev/null)
+
 # Start the test environment for manual setup
 test-env-up:
 	docker compose -f tests/env/docker-compose.yml pull
@@ -29,21 +36,21 @@ test-reset:
 
 # Run Acceptance Tests (requires gold DB and env vars)
 test-acc: test-reset
-	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 go test -v ./provider/...
+	TF_ACC_TERRAFORM_PATH=$(TF_CLI) TF_ACC=1 go test -v ./provider/...
 
 # Run one acceptance test by name, with a cache-busting re-run and an explicit
 # timeout.
 # Usage: make test-acc-one TEST=TestAccRule_Basic
 test-acc-one: test-reset
-	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 TF_LOG=info go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
+	TF_ACC_TERRAFORM_PATH=$(TF_CLI) TF_ACC=1 TF_LOG=info go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
 
 # Usage: make test-acc-debug TEST=TestAccRule_Basic
 test-acc-debug: test-reset
-	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 TF_LOG=debug go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
+	TF_ACC_TERRAFORM_PATH=$(TF_CLI) TF_ACC=1 TF_LOG=debug go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
 
 # Usage: make test-acc-trace TEST=TestAccRule_Basic
 test-acc-trace: test-reset
-	ASDF_TERRAFORM_VERSION=1.10.0 TF_ACC=1 TF_LOG=trace go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
+	TF_ACC_TERRAFORM_PATH=$(TF_CLI) TF_ACC=1 TF_LOG=trace go test -v -count=1 -timeout 60m -run='$(TEST)' ./provider/...
 
 # Generate documentation
 docs:
