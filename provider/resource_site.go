@@ -175,9 +175,20 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 			return
 		}
 
+		// Only the per-newt identity from pick-site-defaults is sent: the
+		// subnet and client address the same endpoint suggests are deliberately
+		// NOT sent. Upstream Pangolin createSite treats an explicit `address` as
+		// caller-chosen: its `if (address)` uniqueness branch answers 409
+		// "Subnet ... already exists in sites". The newt/wireguard comment there
+		// ("NO SUBNET OR EXIT NODE ID PASSED IN HERE BECAUSE ITS NOW CHOSEN ON
+		// CONNECT") adds that "pickSiteDefaults does not lock the subnet it
+		// suggests", so validating a suggestion is unnecessary and racy
+		// (as of fosrl/pangolin 1.26.0). Omitting `address` instead lets the
+		// server allocate under the else branch's getNextAvailableClientSubnet
+		// lock, so concurrent creates both succeed with distinct subnets. The
+		// response carries the allocated address; subnet remains null for newt
+		// sites (chosen when the newt connects).
 		site.PubKey = &defaults.PublicKey
-		site.Subnet = &defaults.Subnet
-		site.Address = &defaults.ClientAddress
 		site.NewtID = &defaults.NewtId
 		site.Secret = &defaults.NewtSecret
 	}
