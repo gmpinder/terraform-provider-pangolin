@@ -92,6 +92,10 @@ func (p *pangolinProvider) Resources(_ context.Context) []func() resource.Resour
 		NewResourceResource,
 		NewRuleResource,
 		NewIDPResource,
+		NewAiProviderResource,
+		NewAiModelResource,
+		NewAiBudgetResource,
+		NewVirtualApiKeyResource,
 	}
 }
 
@@ -99,5 +103,6 @@ func (p *pangolinProvider) DataSources(_ context.Context) []func() datasource.Da
 	return []func() datasource.DataSource{
 		NewRoleDataSource,
 		NewSiteDataSource,
+		NewAiProviderDataSource,
 	}
 }

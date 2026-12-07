@@ -1,6 +1,6 @@
 # Provider defect ledger
 
-Maintenance queue compiled from the nine object skills. Row shape: **Class — hole — evidence — task — status**. Statuses: `confirmed` (anchor re-read in the session that wrote this ledger), `recorded` (carried from the named object reference, anchors not re-read — re-read before acting), `open-question`, `fixed`, `wontfix`.
+Maintenance queue compiled from every object skill — the nine originals plus the four AI-wave sections (§AI provider, §AI model, §AI budget, §Virtual API key) appended after §Site data source. Row shape: **Class — hole — evidence — task — status**. Statuses: `confirmed` (anchor re-read in the session that wrote this ledger), `recorded` (carried from the named object reference, anchors not re-read — re-read before acting), `open-question`, `fixed`, `wontfix`.
 
 Class vocabulary: BLOCKS-BUILD / CRASHES / FAILS-RUN / SILENT-DRIFT / MISLABEL / DEAD-CODE / SPEC-DRIFT / DOCS-GAP / TEST-GAP / CLEANUP / INFO.
 
@@ -166,6 +166,36 @@ Each section header names the file that holds the mechanics and the line ranges 
 
 ---
 
+## AI provider — recorded in `.opencode/skills/pangolin-ai-provider/reference/internals.md`; anchors re-read this session
+
+- **SILENT-DRIFT — the keep-known policy makes out-of-band drift of `headers` invisible.** Read/apply keeps a known `headers` list when the API answers none (`provider/resource_ai_provider.go:343-:349`), the mirror of the settle-only-when-unknown discipline; a header set someone cleared in the UI therefore survives refresh in state and only the in-config values re-converge on the next config edit. Task: decide once — strict-clear on Read for a genuinely empty response, or document the blind spot. **confirmed.**
+- **SILENT-DRIFT — `upstream_url` cannot be explicitly nulled on update.** `AiProviderUpdate.UpstreamURL` is `*string` with `omitempty` (`internal/client/ai_provider.go:86`) so an explicit JSON null is unserializable, and Update skips a null plan value outright (`provider/resource_ai_provider.go:471`). The update schema declares the field nullable (`openapi.yaml:17630-:17697`; `updateAiProvider.ts:49`), so the wire could carry a clear — but note the server's merged-row refine rejects null for every url-routing type anyway (`server/routers/aiProvider/validation.ts:94-:103`), so only `custom` could ever consume a clear. Task: send `Nullable[string]` for the custom case or document the asymmetry. **confirmed.**
+- **SPEC-DRIFT — `ListAiProviders` implemented, unwired.** `internal/client/ai_provider.go:169-:181` (`GET /org/{orgId}/ai-providers`, apiKey absent from items) has no caller anywhere in the repo. Task: wire the wave-2 list data source. **confirmed.**
+
+---
+
+## AI model — recorded in `.opencode/skills/pangolin-ai-model/reference/internals.md`; anchors re-read this session
+
+- **SPEC-DRIFT — `ListAiModels` implemented, unwired.** `internal/client/ai_model.go:96-:108` (`GET /ai-provider/{providerId}/models`) has no caller. Task: wire the wave-2 list data source. **confirmed.**
+
+---
+
+## AI budget — recorded in `.opencode/skills/pangolin-ai-budget/reference/internals.md`; anchors re-read this session
+
+- **SPEC-DRIFT — `ListAiBudgets` implemented, unwired.** `internal/client/ai_budget.go:123-:135` (`GET /org/{orgId}/ai-budgets`, no query filter) has no caller. Task: wire the wave-2 list data source. **confirmed.**
+- **TEST-GAP — `org_id` `RequiresReplace` untested.** The modifier ships at `provider/resource_ai_budget.go:180-:182` but no test changes `org_id`; the suite has only the single `test-tf` org fixture to swap between. Task: add a replace-plan step when a second org fixture exists, else accept. **confirmed.**
+
+---
+
+## Virtual API key — recorded in `.opencode/skills/pangolin-virtual-api-key/reference/internals.md`; anchors re-read this session
+
+- **SILENT-DRIFT — the keep-known policy makes out-of-band drift of `resource_ids` invisible.** A known list, empty or not, survives a Read answering the empty assignments array (`provider/resource_virtual_api_key.go:280-:290`); only the all-scope contradiction settles (`:284-:287`). Bindings deleted out-of-band under a scoped key keep claiming scope in state. Task: same decision as the AI provider headers row. **confirmed.**
+- **WIRE-QUIRK — emails removal is a server-side no-op (mail-only semantics).** Update consults `body.emails` only to resolve outbound mail recipients (`pangolin@1.26.0` `server/routers/virtualApiKey/updateVirtualApiKey.ts:157-:162`); nothing is written to the row, whose table (`server/db/sqlite/schema/schema.ts:1705`) carries no emails column anywhere in the schema file (grep `emails` → no match). The provider already mirrors this — it sends only a known, non-null replacement and never "clears" (`provider/resource_virtual_api_key.go:462-:473`). Task: none; documented in the attribute prose (`:198`). **confirmed.**
+- **SPEC-DRIFT — `ListVirtualApiKeys` implemented, unwired.** `internal/client/virtual_api_key.go:183-:195` (`GET /org/{orgId}/virtual-api-keys`, manual keys only, its own `search`/`userId`/`resourceId` options `:100-:106`) has no caller. Task: wire the wave-2 list data source. **confirmed.**
+- **TEST-GAP — `org_id` `RequiresReplace` untested.** The modifier ships at `provider/resource_virtual_api_key.go:151-:153` but no test changes `org_id`; single `test-tf` org fixture, same as the budget row. Task: as the budget row. **confirmed.**
+
+---
+
 ## Cross-cutting interaction holes
 
 - **Same logical object, two reach paths — role**: data source org-scoped list (`internal/client/role.go:112-:123`) vs resource bare-id Read/Update (`:27`, `:38`) with a dead `orgID` parameter, while `DeleteRole` (`:52`) now uses `orgID` via `ListRoles` (`:57`). A wrong `org_id` changes nothing on Read/Update but now decides which org is scanned for the delete replacement. **recorded.**
@@ -180,3 +210,4 @@ Each section header names the file that holds the mechanics and the line ranges 
 - Carried verbatim from the object reference file named in each section header (not re-read this session): `pangolin_role`, `pangolin-role-data-source`, `pangolin-site`, `pangolin-site-data-source`, and the non-migration `pangolin_target`/`pangolin_site_resource` rows. Treat those anchors as needing a fresh `grep` before any patch.
 - Upstream citations are the pinned reference repo `pangolin@1.26.0` (root `/var/home/jerry/.local/share/opencode/repos/github.com/fosrl/pangolin@1.26.0`); `tf-plugin-docs@v0.25.0` backs the docs-renderer rows.
 - Re-read this session (404 tolerance + destroy coverage, green `make test-acc` 23/23): `internal/client/client.go` (`NotFoundError` `:39-:45`, `IsNotFound` `:55-:58`, 404 branch `:89-:91`), each resource's Read/Delete `IsNotFound` branches, the seven `TestAcc*_Disappears` cases, `provider/test_utils_test.go` helpers (`testAccCheckGoneAfterDestroy` `:42`, `testAccDeleteOutOfBand` `:65`), and `Makefile:37`/`:41`/`:45` (`test-acc-one`/`test-acc-debug`/`test-acc-trace`).
+- Re-read this session (AI wave, green `make test-acc` 40/40): `provider/resource_ai_provider.go`, `resource_ai_model.go`, `resource_ai_budget.go`, `resource_virtual_api_key.go`, `data_source_ai_provider.go`, the four matching `internal/client/` files and their tests; upstream `server/routers/aiProvider/` (`createAiProvider.ts`, `createAiModel.ts`, `validation.ts`, `updateAiProvider.ts`, `getAiProvider.ts`), `server/routers/aiBudget/` (`createAiBudget.ts`, `updateAiBudget.ts`, `validation.ts`), `server/routers/virtualApiKey/` (`createVirtualApiKey.ts`, `getVirtualApiKey.ts`, `updateVirtualApiKey.ts`), `server/lib/virtualApiKey.ts`, and `src/lib/aiProviderDefaults.ts`.

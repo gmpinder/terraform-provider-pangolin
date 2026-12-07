@@ -1,43 +1,47 @@
 ---
 name: provider-defects
-description: Maintenance ledger of every recorded hole across the provider — `IdpPost`, `Error reading site`, `no replacement role found` delete guard, `responseHeaders` unmodeled, objects with no test file.
+description: Maintenance ledger of every recorded hole across the provider — `IdpPost`, `Error reading site`, `no replacement role found` delete guard, `responseHeaders` unmodeled, objects with no test file, AI-wave keep-known drift blind spots and unwired `List*` clients.
 metadata:
   ledger: all pangolin_* objects
 ---
 
 # Provider defect ledger
 
-Every hole recorded while writing the object skills, as a maintenance queue: one row per defect, each naming an action. Detail lives in each object's `reference/internals.md`; this ledger points at it and adds the task.
+One row per defect, each naming an action. `reference/defects.md` carries the evidence and status; this summary routes to it.
 
 ## Work the ledger in this order
 
-1. **SEMANTIC (reclassified from BLOCKS-BUILD)** — `IdpPost` (`internal/client/idp.go:30-:33`) declares its two members with no `json:` key, so Create/Update marshal an empty body; the package **compiles**, so the defect is semantic, not a build break. Mirroring `IdpGet` (`:35-:38`) is wrong — both bodies forbid extra properties (`openapi.yaml:7557`, `:7643`); restore it as a **flat** request type. Full adjudication in `reference/defects.md` §IDP. Treat as still open, not fixed.
-2. **CRASHES** — nil-pointer paths, not diagnostics: `pangolin_idp` Read dereferences `idp.IdpOidcConfig.*` (`provider/resource_idp.go:239-:246`) on a row the left-join left null; the `pangolin_rule` `GetRule` nil-deref is now FIXED with a guard at `internal/client/rule.go:98`.
-3. **FAILS-RUN** — systemic 404 hole: **FIXED** — `doRequest` returns `NotFoundError` on HTTP 404 (`internal/client/client.go:89-:91`) with `IsNotFound` (`:55-:58`) as the typed signal, shared by client-side scan misses (`internal/client/rule.go:102`, `internal/client/site_resource.go:101`); all seven resources branch on it — Read removes state with a `tflog.Warn`, Delete returns quietly, and `TestAcc*_Disappears` covers destroy everywhere.
-4. **SILENT-DRIFT** — the plan never converges: no-op validators, nil-pointer `omitempty` fields the update drops so server values persist and Read restores them, discarded Update responses, rebuild guards that keep planned values.
-5. **SPEC-DRIFT** — the API has knobs no attribute exposes: `responseHeaders` (the provider now models `mode` and `requestHeaders`, but not `responseHeaders`), `tags`, `sessionRevalidation`, `skipToIdpId`, the granular add/remove endpoints, searchable data sources.
-6. **DOCS-GAP / TEST-GAP** — generated docs drop every default, validator, and plan modifier; every resource now has a test file (`pangolin_site`'s first one at `provider/resource_site_test.go`); only the role and site data sources still lack one.
+1. **SEMANTIC (reclassified from BLOCKS-BUILD)** — restore `IdpPost` (`internal/client/idp.go:30-:33`) as a **flat** request type: bare members carry no `json:` key, so Create/Update marshal an empty body, and both bodies forbid extra properties; the package **compiles**, so this is semantic, not a build break. Adjudication in `reference/defects.md` §IDP; treat as still open.
+2. **CRASHES** — `pangolin_idp` Read dereferences a null `IdpOidcConfig` (`provider/resource_idp.go:239-:246`); the `pangolin_rule` `GetRule` nil-deref is FIXED (`internal/client/rule.go:98`).
+3. **FAILS-RUN** — the systemic 404 hole is **FIXED**: `doRequest` answers `NotFoundError` (`internal/client/client.go:89-:91`) and `IsNotFound` (`:55-:58`) is the typed signal every resource branches on.
+4. **SILENT-DRIFT** — plans that never converge: dropped `omitempty` fields, discarded Update responses, keep-known rebuild mappers (`headers`, `resource_ids` — §AI provider, §Virtual API key).
+5. **SPEC-DRIFT** — unmodeled knobs (`responseHeaders`, `tags`, `sessionRevalidation`, `skipToIdpId`, the granular add/remove endpoints) and the unwired `ListAiProviders`/`ListAiModels`/`ListAiBudgets`/`ListVirtualApiKeys` clients.
+6. **DOCS-GAP / TEST-GAP** — generated docs drop every default, validator, and plan modifier; only the role and site data sources still lack a test file.
 
 ## Ledger coverage
 
 | Object | Top open task | Ledger section |
 |---|---|---|
-| `pangolin_resource` | model `responseHeaders` (SPEC-DRIFT); add an `UpgradeState` test (TEST-GAP) — the `ConflictsWith()` args are FIXED | §Resource |
+| `pangolin_resource` | model `responseHeaders`; add an `UpgradeState` test — `ConflictsWith()` args FIXED | §Resource |
 | `pangolin_target` | rebuild writes `Enabled` from the wrong row — health-check flag lost | §Target |
-| `pangolin_rule` | batch policy endpoint; per-category `value` validation — `ListRules` paging and `GetRule` nil-deref now FIXED (`internal/client/rule.go:52-:89` loops `?limit=&offset=` pages at exported `RULE_PAGE_SIZE` 100 (`:21`), offset advancing by items returned (`:85`), terminating only on an empty page `:77-:79` with a duplicate-page guard `:64-:69`, nil-guarded compare `:98`, per `openapi.yaml:5279-:5288` limit/offset query params); Delete/destroy covered by `TestAccRule_Disappears`, import tested, `id` pinned, dialect documented, digit-only import parsing, `action`/`value` prose now FIXED | §Rule |
+| `pangolin_rule` | batch policy endpoint; per-category `value` validation — paging, nil-deref, import, destroy, and prose all FIXED | §Rule |
 | `pangolin_idp` | restore `IdpPost` as a **flat** request type | §IDP |
-| `pangolin_role` | delete replacement now resolved per-org — FIXED (`internal/client/role.go:52-:110`: `ListRoles` at `:57` with failure wrapped `role lookup failed: %s` `:62`, prefers `Member` then `Guest` by name `:71-:85`, falls back to lowest roleId excluding `Owner` and `Admin` `:86-:97`, fails loudly if none `:99`, body sends integer `roleId` `:106`) | §Role |
+| `pangolin_role` | delete replacement resolved per-org — FIXED | §Role |
 | `pangolin_role` (data source) | resolve the `pangolin_role` TypeName collision experimentally | §Role data source |
 | `pangolin_site` | `nice_id` regex is `"^[a-z0-9-]$"` — missing `+`, multi-char ids fail | §Site |
-| `pangolin_site_resource` | no `UpgradeState`/state-compat test; create drops `enabled` — the stale `site_id = 123` docs row is FIXED | §Site resource |
+| `pangolin_site_resource` | no `UpgradeState`/state-compat test; create drops `enabled` — stale docs row FIXED | §Site resource |
 | `pangolin_site` (data source) | the name scan is undocumented; only the numeric id is exposed | §Site data source |
-| all | tfplugindocs renders no defaults/validators/modifiers — carry them in prose | §Systemic |
+| `pangolin_ai_provider` | keep-known blind spot hides out-of-band `headers` clears; `upstream_url` unnull-able on update; `ListAiProviders` unwired | §AI provider |
+| `pangolin_ai_model` | `ListAiModels` unwired | §AI model |
+| `pangolin_ai_budget` | `ListAiBudgets` unwired; `org_id` `RequiresReplace` untested (single `test-tf` org) | §AI budget |
+| `pangolin_virtual_api_key` | keep-known blind spot for `resource_ids`; emails removal is a server-side no-op; `ListVirtualApiKeys` unwired; `org_id` replace untested | §Virtual API key |
+| all | carry the constraints tfplugindocs drops in prose | §Systemic |
 
 ## Before acting on a row
 
 - Re-read the anchor (`grep` the title, flag, or field) — anchors age; a row whose line no longer matches is stale, not fixed.
 - Mark status in the ledger: `confirmed` (reproduced), `open-question` (needs a real plan), `fixed`, `wontfix`.
-- One task per commit; Conventional Commits, `semantic.yml` gates the branch. After a code change, rerun `make docs` and `make test-acc` (`make test-acc-one TEST=<regex>` runs one case; `test-acc-debug`/`test-acc-trace` add Go tracing, `Makefile:37`, `:41`, `:45`); after a docs change, regenerate rather than hand-edit `docs/`.
+- One task per commit; Conventional Commits, `semantic.yml` gates the branch. After a code change, rerun `make docs` and `make test-acc` (`make test-acc-one TEST=<regex>` runs one case); after a docs change, regenerate rather than hand-edit `docs/`.
 - When a new object skill is written, append its holes to this ledger in the same row shape — the ledger is the queue, the object references stay the detail.
 
 ## References
@@ -46,5 +50,5 @@ Every hole recorded while writing the object skills, as a maintenance queue: one
 
 ## See also
 
-- The object skills (`pangolin_resource`, `pangolin_target`, `pangolin_rule`, `pangolin_idp`, `pangolin_role`, `pangolin_role-data-source`, `pangolin_site`, `pangolin-site-resource`, `pangolin-site-data-source`) — behavior and schema for each row.
+- The object skills — behavior and schema for each row; the roster lives in `.opencode/skills/README.md`.
 - `provider-docs` — generated-docs rendering facts (example labels as `#` comments, no caption mechanism, no defaults/validators/modifiers).
