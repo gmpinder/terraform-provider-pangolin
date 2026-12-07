@@ -1,5 +1,13 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "pangolin-docs": {
+        "type": "remote",
+        "url": "https://docs.pangolin.net/mcp"
+      }
+    }
+  },
   // Deny all shell commands except running make and reading git log.
   "permissions": [
     {
