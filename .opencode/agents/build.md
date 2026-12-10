@@ -29,6 +29,9 @@ permissions:
   - action: shell
     resource: "git mv*"
     effect: allow
+  - action: shell
+    resource: "git stash*"
+    effect: allow
   - action: subagent
     resource: "*"
     effect: deny
