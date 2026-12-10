@@ -1,4 +1,4 @@
-.PHONY: test-env-up test-env-down test-env-clean test-acc test-acc-one test-acc-debug test-acc-trace docs
+.PHONY: lint test-env-up test-env-down test-env-clean test-acc test-acc-one test-acc-debug test-acc-trace docs
 
 # Acceptance-test CLI resolution: prefer OpenTofu, then Terraform from PATH.
 # If neither is installed TF_CLI is empty, the environment variable is passed
@@ -6,6 +6,13 @@
 # latest Terraform — the old behavior: slow, and it races under ParallelTest,
 # so install one of the two. Override per run with: make TF_CLI=/path/to/cli
 TF_CLI ?= $(shell command -v tofu 2>/dev/null || command -v terraform 2>/dev/null)
+
+# Extra args for the linter, e.g. make lint LINT_ARGS="--fix"
+LINT_ARGS ?=
+
+# Run the linter (requires golangci-lint on PATH)
+lint:
+	golangci-lint run $(LINT_ARGS) ./...
 
 # Start the test environment for manual setup
 test-env-up:

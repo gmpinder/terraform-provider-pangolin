@@ -8,8 +8,16 @@ formatters:
 linters:
   enable:
     - govet
-    # - gosimple
+    - gocognit
     - staticcheck
     - unused
     - ineffassign
     - errcheck
+    - errorlint
+    - nilerr
+    - noctx
+    - bodyclose
+    - unconvert
+    - misspell
+    - nolintlint
+    - thelper

@@ -22,6 +22,7 @@ Go provider for the Pangolin Integration API, built on the Terraform Plugin Fram
 
 ## Commands
 
+- Lint Go code with `make lint`; pass extra flags via `LINT_ARGS`.
 - Regenerate docs with `make docs`; edit `examples/` and schema descriptions.
 - Run acceptance tests with `make test-acc`.
 - Start the test stack with `make test-env-up`; stop with `test-env-down`.
