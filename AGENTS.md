@@ -34,7 +34,7 @@ Go provider for the Pangolin Integration API, built on the Terraform Plugin Fram
 - Test CLI is `TF_CLI`: prefers `tofu`, else `terraform`.
 - Override the CLI per run: `make TF_CLI=/path/to/cli`.
 - With no CLI installed, the harness downloads Terraform: slow, and it races in parallel.
-- Set `TF_ACC_PROVIDER_NAMESPACE=hashicorp`; OpenTofu requires it.
+- The Makefile exports `TF_ACC_PROVIDER_NAMESPACE=hashicorp`; OpenTofu requires it.
 - Tests run in parallel; randomize fixture identities via `testRandToken()`.
 - Assert with `ConfigStateChecks`; keep `CheckDestroy` a `TestCheckFunc`.
 - Tests hit the live Docker API at `http://localhost:3003/v1`.
