@@ -130,7 +130,6 @@ Metadata `provider/resource_idp.go:52`, Schema `:56`, Configure `:165`, Create `
 - Spec quirks, regenerated: DELETE `/idp/{idpId}` now declares only the `idpId` path parameter (`openapi.yaml:29158-29164`) — the old stray `orgId` parameter is gone — and still marks `idpId` `nullable: true` (`:29161`) / `required: false` (`:29162`); upstream coerces `idpId` to a number (`pangolin@1.26.0/server/routers/idp/deleteIdp.ts:16`) and the provider's `%d` matches. Same `idpId` quirk on `POST /idp/{idpId}/oidc` (`openapi.yaml:29047-29053`), so a malformed path can address the collection rather than error.
 - The update body declares **no `required:` list at all** — `openapi.yaml:29057-29120` lists twenty-six optional properties with `additionalProperties: false` at `:29120` — so any field including `name`/`clientId`/`scopes` may be omitted, which is why Create needs the follow-up call for the two mappings and why `Update` patches only what it sends. The create body's required list is now only `name` (`:29004-29005`).
 - The org-policy `delete:` is still mislabeled "Create an OIDC IdP for an organization." (`openapi.yaml:29545`) under `PUT/DELETE/POST /idp/{idpId}/org/{orgId}`.
-- `prompt.md` is no longer present in the repo, so its old line citations are dropped.
 
 ## Acceptance tests
 
