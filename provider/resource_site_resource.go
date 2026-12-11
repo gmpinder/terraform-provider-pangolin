@@ -382,7 +382,7 @@ func (r *siteResourceResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
-	created, err := r.client.CreateSiteResource(data.OrgID.ValueString(), res)
+	created, err := r.client.CreateSiteResource(ctx, data.OrgID.ValueString(), res)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating site resource", err.Error())
 		return
@@ -414,7 +414,7 @@ func (r *siteResourceResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 
-	res, err := r.client.GetSiteResource(data.OrgID.ValueString(), data.ID.ValueInt64())
+	res, err := r.client.GetSiteResource(ctx, data.OrgID.ValueString(), data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The site resource was deleted out-of-band, so drop it from state and
@@ -456,7 +456,7 @@ func (r *siteResourceResource) Read(ctx context.Context, req resource.ReadReques
 
 	data.SiteIDs = siteIds
 
-	roleIDs, err := r.client.GetSiteResourceRoles(data.ID.ValueInt64())
+	roleIDs, err := r.client.GetSiteResourceRoles(ctx, data.ID.ValueInt64())
 
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to get roles for site resource", err.Error())
@@ -466,7 +466,7 @@ func (r *siteResourceResource) Read(ctx context.Context, req resource.ReadReques
 		data.RoleIDs = roles
 	}
 
-	userIDs, err := r.client.GetSiteResourceUsers(data.ID.ValueInt64())
+	userIDs, err := r.client.GetSiteResourceUsers(ctx, data.ID.ValueInt64())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to get roles for site resource", err.Error())
 	} else {
@@ -476,7 +476,7 @@ func (r *siteResourceResource) Read(ctx context.Context, req resource.ReadReques
 		data.UserIDs = users
 	}
 
-	clientIDs, err := r.client.GetSiteResourceClients(data.ID.ValueInt64())
+	clientIDs, err := r.client.GetSiteResourceClients(ctx, data.ID.ValueInt64())
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to get roles for site resource", err.Error())
 	} else {
@@ -521,7 +521,7 @@ func (r *siteResourceResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	_, err := r.client.UpdateSiteResource(state.ID.ValueInt64(), res)
+	_, err := r.client.UpdateSiteResource(ctx, state.ID.ValueInt64(), res)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating site resource", err.Error())
 		return
@@ -540,7 +540,7 @@ func (r *siteResourceResource) Delete(ctx context.Context, req resource.DeleteRe
 		return
 	}
 
-	err := r.client.DeleteSiteResource(data.ID.ValueInt64())
+	err := r.client.DeleteSiteResource(ctx, data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The site resource is already gone, which is the desired end state.

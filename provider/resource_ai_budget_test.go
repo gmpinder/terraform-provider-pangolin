@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"math/big"
 	"os"
@@ -381,13 +382,13 @@ resource "pangolin_ai_budget" "test" {
 
 // testAccDeleteAiBudgetOutOfBand issues the DELETE a non-Terraform actor would
 // issue for the AI budget held in state: its own numeric id.
-func testAccDeleteAiBudgetOutOfBand(id string, attributes map[string]string) error {
+func testAccDeleteAiBudgetOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
 	own, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return fmt.Errorf("AI budget id %q is not an integer", id)
 	}
 
-	return client.NewClient(testURL, testToken).DeleteAiBudget(int(own))
+	return client.NewClient(testURL, testToken).DeleteAiBudget(ctx, int(own))
 }
 
 // testAccAiBudgetDisappearsChecks asserts the budget's attributes for the
@@ -447,7 +448,7 @@ func testAccCheckAiBudgetGone(id string, attributes map[string]string) error {
 	}
 
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetAiBudget(int(own)); err == nil {
+	if _, err := c.GetAiBudget(context.Background(), int(own)); err == nil {
 		return fmt.Errorf("AI budget %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

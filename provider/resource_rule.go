@@ -132,7 +132,7 @@ func (r *ruleResource) Create(ctx context.Context, req resource.CreateRequest, r
 		Enabled:  data.Enabled.ValueBool(),
 	}
 
-	createdRule, err := r.client.CreateRule(data.ResourceID.ValueInt64(), rule)
+	createdRule, err := r.client.CreateRule(ctx, data.ResourceID.ValueInt64(), rule)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating rule", err.Error())
 		return
@@ -150,7 +150,7 @@ func (r *ruleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	rule, err := r.client.GetRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())
+	rule, err := r.client.GetRule(ctx, data.ResourceID.ValueInt64(), data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The rule was deleted out-of-band, so drop it from state and let
@@ -211,7 +211,7 @@ func (r *ruleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		Enabled:  data.Enabled.ValueBool(),
 	}
 
-	_, err := r.client.UpdateRule(data.ResourceID.ValueInt64(), state.ID.ValueInt64(), rule)
+	_, err := r.client.UpdateRule(ctx, data.ResourceID.ValueInt64(), state.ID.ValueInt64(), rule)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating rule", err.Error())
 		return
@@ -229,7 +229,7 @@ func (r *ruleResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 
-	err := r.client.DeleteRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())
+	err := r.client.DeleteRule(ctx, data.ResourceID.ValueInt64(), data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The rule is already gone, which is the desired end state.
@@ -280,6 +280,12 @@ func (r *ruleResource) ImportState(ctx context.Context, req resource.ImportState
 // exponent-looking half ("-5", "+5", "1e3") is rejected at import time
 // instead of seeding a negative id that Read would send to the API.
 func parseRuleImportPart(part string, label string) (int64, error) {
+	// The message text is user-visible: it surfaces through the "Unexpected
+	// Import Identifier" diagnostics in ImportState and is quoted verbatim in
+	// the pangolin-rule and provider-defects skill references, so the
+	// capitalized, punctuated wording stays exactly as written even though
+	// staticcheck prefers lowercase, unpunctuated error strings.
+	//nolint:staticcheck // ST1005: the wording is user-visible and load-bearing
 	invalid := fmt.Errorf("Expected %s to be a non-negative integer. Got: %q", label, part)
 
 	for _, char := range part {

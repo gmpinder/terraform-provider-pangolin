@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -12,9 +13,9 @@ type Role struct {
 	Description string `json:"description"`
 }
 
-func (c *Client) CreateRole(orgID string, role *Role) (*Role, error) {
+func (c *Client) CreateRole(ctx context.Context, orgID string, role *Role) (*Role, error) {
 	path := fmt.Sprintf("/org/%s/role", orgID)
-	data, err := c.doRequest("PUT", path, role)
+	data, err := c.doRequest(ctx, "PUT", path, role)
 	if err != nil {
 		return nil, err
 	}
@@ -23,9 +24,9 @@ func (c *Client) CreateRole(orgID string, role *Role) (*Role, error) {
 	return &out, err
 }
 
-func (c *Client) GetRole(orgID string, roleID int) (*Role, error) {
+func (c *Client) GetRole(ctx context.Context, orgID string, roleID int) (*Role, error) {
 	path := fmt.Sprintf("/role/%d", roleID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -34,13 +35,13 @@ func (c *Client) GetRole(orgID string, roleID int) (*Role, error) {
 	return &out, err
 }
 
-func (c *Client) UpdateRole(orgID string, roleID int, role *Role) (*Role, error) {
+func (c *Client) UpdateRole(ctx context.Context, orgID string, roleID int, role *Role) (*Role, error) {
 	path := fmt.Sprintf("/role/%d", roleID)
 	body := map[string]interface{}{
 		"name":        role.Name,
 		"description": role.Description,
 	}
-	data, err := c.doRequest("POST", path, body)
+	data, err := c.doRequest(ctx, "POST", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -49,12 +50,12 @@ func (c *Client) UpdateRole(orgID string, roleID int, role *Role) (*Role, error)
 	return &out, err
 }
 
-func (c *Client) DeleteRole(orgID string, roleID int) error {
+func (c *Client) DeleteRole(ctx context.Context, orgID string, roleID int) error {
 	// Pangolin requires a replacement role ID for users in the deleted role
 	// (DELETE /role/{roleId} takes {roleId} in the body). Look it up per-org
 	// instead of hardcoding an ID: prefer the role named "Member", otherwise
 	// fall back to the lowest roleId that is not the role being deleted.
-	roles, err := c.ListRoles(orgID)
+	roles, err := c.ListRoles(ctx, orgID)
 	if err != nil {
 		// A failed lookup must not masquerade as "role gone": the provider's
 		// Delete handler swallows any NotFoundError, so only the DELETE's own
@@ -105,13 +106,13 @@ func (c *Client) DeleteRole(orgID string, roleID int) error {
 	body := map[string]interface{}{
 		"roleId": replacementID,
 	}
-	_, err = c.doRequest("DELETE", path, body)
+	_, err = c.doRequest(ctx, "DELETE", path, body)
 	return err
 }
 
-func (c *Client) ListRoles(orgID string) ([]Role, error) {
+func (c *Client) ListRoles(ctx context.Context, orgID string) ([]Role, error) {
 	path := fmt.Sprintf("/org/%s/roles", orgID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}

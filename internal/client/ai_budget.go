@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -68,9 +69,9 @@ type AiBudgetUpdate struct {
 }
 
 // CreateAiBudget issues PUT /org/{orgId}/ai-budget (201).
-func (c *Client) CreateAiBudget(orgID string, body *AiBudgetCreate) (*AiBudget, error) {
+func (c *Client) CreateAiBudget(ctx context.Context, orgID string, body *AiBudgetCreate) (*AiBudget, error) {
 	path := fmt.Sprintf("/org/%s/ai-budget", orgID)
-	data, err := c.doRequest("PUT", path, body)
+	data, err := c.doRequest(ctx, "PUT", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -83,9 +84,9 @@ func (c *Client) CreateAiBudget(orgID string, body *AiBudgetCreate) (*AiBudget, 
 
 // GetAiBudget issues GET /ai-budget/{budgetId}. A missing budget yields a
 // NotFoundError.
-func (c *Client) GetAiBudget(budgetID int) (*AiBudget, error) {
+func (c *Client) GetAiBudget(ctx context.Context, budgetID int) (*AiBudget, error) {
 	path := fmt.Sprintf("/ai-budget/%d", budgetID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -97,9 +98,9 @@ func (c *Client) GetAiBudget(budgetID int) (*AiBudget, error) {
 }
 
 // UpdateAiBudget issues POST /ai-budget/{budgetId}.
-func (c *Client) UpdateAiBudget(budgetID int, body *AiBudgetUpdate) (*AiBudget, error) {
+func (c *Client) UpdateAiBudget(ctx context.Context, budgetID int, body *AiBudgetUpdate) (*AiBudget, error) {
 	path := fmt.Sprintf("/ai-budget/%d", budgetID)
-	data, err := c.doRequest("POST", path, body)
+	data, err := c.doRequest(ctx, "POST", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -112,17 +113,17 @@ func (c *Client) UpdateAiBudget(budgetID int, body *AiBudgetUpdate) (*AiBudget, 
 
 // DeleteAiBudget issues DELETE /ai-budget/{budgetId}. A 404 arrives as a
 // NotFoundError so the caller can treat an already-gone budget as deleted.
-func (c *Client) DeleteAiBudget(budgetID int) error {
+func (c *Client) DeleteAiBudget(ctx context.Context, budgetID int) error {
 	path := fmt.Sprintf("/ai-budget/%d", budgetID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }
 
 // ListAiBudgets issues GET /org/{orgId}/ai-budgets with the shared page/
 // pageSize parameters (that endpoint declares no query filter).
-func (c *Client) ListAiBudgets(orgID string, opts *ListOptions) ([]AiBudget, *Pagination, error) {
+func (c *Client) ListAiBudgets(ctx context.Context, orgID string, opts *ListOptions) ([]AiBudget, *Pagination, error) {
 	path := fmt.Sprintf("/org/%s/ai-budgets%s", orgID, opts.query())
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, nil, err
 	}

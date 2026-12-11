@@ -328,7 +328,7 @@ func (r *virtualApiKeyResource) Create(ctx context.Context, req resource.CreateR
 		Emails:               emails,
 	}
 
-	created, err := r.client.CreateVirtualApiKey(data.OrgID.ValueString(), body)
+	created, err := r.client.CreateVirtualApiKey(ctx, data.OrgID.ValueString(), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating virtual API key", err.Error())
 		return
@@ -352,7 +352,7 @@ func (r *virtualApiKeyResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	key, err := r.client.GetVirtualApiKey(data.ID.ValueString())
+	key, err := r.client.GetVirtualApiKey(ctx, data.ID.ValueString())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The virtual API key was deleted out-of-band, so drop it from
@@ -481,7 +481,7 @@ func (r *virtualApiKeyResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	updated, err := r.client.UpdateVirtualApiKey(state.ID.ValueString(), body)
+	updated, err := r.client.UpdateVirtualApiKey(ctx, state.ID.ValueString(), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating virtual API key", err.Error())
 		return
@@ -511,7 +511,7 @@ func (r *virtualApiKeyResource) Delete(ctx context.Context, req resource.DeleteR
 		return
 	}
 
-	err := r.client.DeleteVirtualApiKey(data.ID.ValueString())
+	err := r.client.DeleteVirtualApiKey(ctx, data.ID.ValueString())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The virtual API key is already gone, which is the desired end

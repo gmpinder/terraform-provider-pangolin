@@ -392,7 +392,7 @@ func (r *aiProviderResource) Create(ctx context.Context, req resource.CreateRequ
 		Enabled:             data.Enabled.ValueBoolPointer(),
 	}
 
-	created, err := r.client.CreateAiProvider(data.OrgID.ValueString(), body)
+	created, err := r.client.CreateAiProvider(ctx, data.OrgID.ValueString(), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating AI provider", err.Error())
 		return
@@ -414,7 +414,7 @@ func (r *aiProviderResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	provider, err := r.client.GetAiProvider(int(data.ID.ValueInt64()))
+	provider, err := r.client.GetAiProvider(ctx, int(data.ID.ValueInt64()))
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The AI provider was deleted out-of-band, so drop it from state
@@ -448,21 +448,14 @@ func (r *aiProviderResource) Read(ctx context.Context, req resource.ReadRequest,
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-func (r *aiProviderResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var data, state aiProviderResourceModel
-
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	// Send only the fields that actually changed; the update body omits nil
-	// pointers and empty strings, leaving the rest untouched server-side.
-	// Optional+Computed attributes are UNKNOWN in the plan when the config
-	// leaves them out, so require a known plan value too: an unknown value
-	// decodes to the empty string, and the API rejects an empty authType or
-	// routingMode with "Invalid option".
+// aiProviderUpdateBody builds the update body from the fields that actually
+// changed; the body omits nil pointers and empty strings, leaving the rest
+// untouched server-side. Optional+Computed attributes are UNKNOWN in the plan
+// when the config leaves them out, so require a known plan value too: an
+// unknown value decodes to the empty string, and the API rejects an empty
+// authType or routingMode with "Invalid option".
+func aiProviderUpdateBody(ctx context.Context, data, state aiProviderResourceModel) (*client.AiProviderUpdate, diag.Diagnostics) {
+	var diags diag.Diagnostics
 	body := &client.AiProviderUpdate{}
 
 	if !data.Name.IsUnknown() && !data.Name.Equal(state.Name) {
@@ -482,59 +475,85 @@ func (r *aiProviderResource) Update(ctx context.Context, req resource.UpdateRequ
 	if !data.RoutingMode.IsUnknown() && !data.RoutingMode.Equal(state.RoutingMode) && !data.RoutingMode.IsNull() {
 		body.RoutingMode = data.RoutingMode.ValueStringPointer()
 	}
-	// capabilities and headers are nullable lists on the update body: a nil
-	// pointer omits the key and leaves the list alone, NewNullableList
-	// replaces it, and ClearNullableList sends [] so the server empties it
-	// (updateAiProvider.ts:199-212 applies either list as soon as the key is
-	// present), which a plain slice with omitempty cannot express.
-	if !data.Capabilities.IsUnknown() && !data.Capabilities.Equal(state.Capabilities) {
-		if data.Capabilities.IsNull() || len(data.Capabilities.Elements()) == 0 {
-			// Backstop: the schema's listvalidator.SizeAtLeast(1) already
-			// rejects an empty list set in the config at plan time, so this
-			// only fires for a value that was unknown until apply. The server
-			// re-validates the merged row and rejects an empty effective
-			// capability set for every provider type
-			// (updateAiProvider.ts:148-163), so emptying the list is not a
-			// change the API can apply. Say so rather than send a request
-			// that answers 400 "At least one capability is required".
-			resp.Diagnostics.AddAttributeError(
-				path.Root("capabilities"),
-				"Invalid AI Provider Capabilities",
-				"capabilities cannot be emptied; at least one capability is required.",
-			)
-		} else {
-			capabilities, diags := aiProviderStringList(ctx, data.Capabilities)
-			resp.Diagnostics.Append(diags...)
-			if !resp.Diagnostics.HasError() {
-				body.Capabilities = client.NewNullableList(capabilities)
-			}
-		}
-	}
-	if !data.Headers.IsUnknown() && !data.Headers.Equal(state.Headers) {
-		if data.Headers.IsNull() || len(data.Headers.Elements()) == 0 {
-			// headers is the nullable list of this body, so [] (never null)
-			// is what empties the stored set; the plan's empty list then
-			// settles state to match it.
-			body.Headers = client.ClearNullableList[client.AiProviderHeader]()
-		} else {
-			headers, diags := aiProviderHeaderModels(ctx, data.Headers)
-			resp.Diagnostics.Append(diags...)
-			if !resp.Diagnostics.HasError() {
-				body.Headers = client.NewNullableList(headers)
-			}
-		}
-	}
+	aiProviderUpdateCapabilities(ctx, data.Capabilities, state.Capabilities, body, &diags)
+	aiProviderUpdateHeaders(ctx, data.Headers, state.Headers, body, &diags)
 	if !data.SkipTlsVerification.IsUnknown() && !data.SkipTlsVerification.Equal(state.SkipTlsVerification) {
 		body.SkipTlsVerification = data.SkipTlsVerification.ValueBoolPointer()
 	}
 	if !data.Enabled.IsUnknown() && !data.Enabled.Equal(state.Enabled) {
 		body.Enabled = data.Enabled.ValueBoolPointer()
 	}
+	return body, diags
+}
+
+// aiProviderUpdateCapabilities applies a changed capabilities list to the
+// update body. capabilities and headers are nullable lists on the update
+// body: a nil pointer omits the key and leaves the list alone, NewNullableList
+// replaces it, and ClearNullableList sends [] so the server empties it
+// (updateAiProvider.ts:199-212 applies either list as soon as the key is
+// present), which a plain slice with omitempty cannot express.
+func aiProviderUpdateCapabilities(ctx context.Context, current, stored types.List, body *client.AiProviderUpdate, diags *diag.Diagnostics) {
+	if current.IsUnknown() || current.Equal(stored) {
+		return
+	}
+	if current.IsNull() || len(current.Elements()) == 0 {
+		// Backstop: the schema's listvalidator.SizeAtLeast(1) already
+		// rejects an empty list set in the config at plan time, so this
+		// only fires for a value that was unknown until apply. The server
+		// re-validates the merged row and rejects an empty effective
+		// capability set for every provider type
+		// (updateAiProvider.ts:148-163), so emptying the list is not a
+		// change the API can apply. Say so rather than send a request
+		// that answers 400 "At least one capability is required".
+		diags.AddAttributeError(
+			path.Root("capabilities"),
+			"Invalid AI Provider Capabilities",
+			"capabilities cannot be emptied; at least one capability is required.",
+		)
+		return
+	}
+	capabilities, ds := aiProviderStringList(ctx, current)
+	diags.Append(ds...)
+	if !diags.HasError() {
+		body.Capabilities = client.NewNullableList(capabilities)
+	}
+}
+
+// aiProviderUpdateHeaders applies a changed headers list to the update body.
+// headers is the nullable list of this body, so [] (never null) is what
+// empties the stored set; the plan's empty list then settles state to match
+// it.
+func aiProviderUpdateHeaders(ctx context.Context, current, stored types.List, body *client.AiProviderUpdate, diags *diag.Diagnostics) {
+	if current.IsUnknown() || current.Equal(stored) {
+		return
+	}
+	if current.IsNull() || len(current.Elements()) == 0 {
+		body.Headers = client.ClearNullableList[client.AiProviderHeader]()
+		return
+	}
+	headers, ds := aiProviderHeaderModels(ctx, current)
+	diags.Append(ds...)
+	if !diags.HasError() {
+		body.Headers = client.NewNullableList(headers)
+	}
+}
+
+func (r *aiProviderResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var data, state aiProviderResourceModel
+
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	updated, err := r.client.UpdateAiProvider(int(state.ID.ValueInt64()), body)
+	body, diags := aiProviderUpdateBody(ctx, data, state)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	updated, err := r.client.UpdateAiProvider(ctx, int(state.ID.ValueInt64()), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating AI provider", err.Error())
 		return
@@ -557,7 +576,7 @@ func (r *aiProviderResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 
-	err := r.client.DeleteAiProvider(int(data.ID.ValueInt64()))
+	err := r.client.DeleteAiProvider(ctx, int(data.ID.ValueInt64()))
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The AI provider is already gone, which is the desired end state.
@@ -594,7 +613,7 @@ func (r *aiProviderResource) ImportState(ctx context.Context, req resource.Impor
 	// applyAiProvider), so the import itself has to seed the key the API does
 	// hand back, or the imported state would forget it. A failed lookup is
 	// not fatal here: the Read that follows an import reports it.
-	imported, err := r.client.GetAiProvider(int(aiProviderID))
+	imported, err := r.client.GetAiProvider(ctx, int(aiProviderID))
 	if err != nil {
 		resp.Diagnostics.AddWarning(
 			"Unable to read AI provider API key during import",

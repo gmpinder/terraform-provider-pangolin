@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -87,7 +88,7 @@ func testAccRoleDisappearsChecks(name, description string) []statecheck.StateChe
 // testAccDeleteRoleOutOfBand issues the DELETE a non-Terraform actor would
 // issue for the role held in state: the org the role belongs to and the
 // role's own id. The client already embeds the replacement-role workaround.
-func testAccDeleteRoleOutOfBand(id string, attributes map[string]string) error {
+func testAccDeleteRoleOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
 	own, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return fmt.Errorf("role id %q is not an integer", id)
@@ -98,7 +99,7 @@ func testAccDeleteRoleOutOfBand(id string, attributes map[string]string) error {
 		return fmt.Errorf("role %q has no org_id in state", id)
 	}
 
-	return client.NewClient(testURL, testToken).DeleteRole(orgID, int(own))
+	return client.NewClient(testURL, testToken).DeleteRole(ctx, orgID, int(own))
 }
 
 // The out-of-band delete proves Read removes state and that CheckDestroy must
@@ -159,7 +160,7 @@ func testAccCheckRoleGone(id string, attributes map[string]string) error {
 	}
 
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetRole(orgID, int(own)); err == nil {
+	if _, err := c.GetRole(context.Background(), orgID, int(own)); err == nil {
 		return fmt.Errorf("role %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

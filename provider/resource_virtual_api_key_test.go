@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"regexp"
@@ -411,8 +412,8 @@ resource "pangolin_virtual_api_key" "test" {
 
 // testAccDeleteVirtualApiKeyOutOfBand issues the DELETE a non-Terraform actor
 // would issue for the virtual API key held in state: its own string id.
-func testAccDeleteVirtualApiKeyOutOfBand(id string, attributes map[string]string) error {
-	return client.NewClient(testURL, testToken).DeleteVirtualApiKey(id)
+func testAccDeleteVirtualApiKeyOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
+	return client.NewClient(testURL, testToken).DeleteVirtualApiKey(ctx, id)
 }
 
 // testAccVirtualApiKeyDisappearsChecks asserts the key's attributes for the
@@ -477,7 +478,7 @@ func TestAccVirtualApiKey_Disappears(t *testing.T) {
 // actually removed it.
 func testAccCheckVirtualApiKeyGone(id string, attributes map[string]string) error {
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetVirtualApiKey(id); err == nil {
+	if _, err := c.GetVirtualApiKey(context.Background(), id); err == nil {
 		return fmt.Errorf("virtual API key %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

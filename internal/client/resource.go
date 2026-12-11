@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -121,9 +122,9 @@ func decodeResource(data []byte) (*Resource, error) {
 
 // CreateResource issues PUT /org/{orgId}/resource and decodes the returned row
 // with decodeResource, which mirrors `requestHeaders` into `headers`.
-func (c *Client) CreateResource(orgID string, res *Resource) (*Resource, error) {
+func (c *Client) CreateResource(ctx context.Context, orgID string, res *Resource) (*Resource, error) {
 	path := fmt.Sprintf("/org/%s/resource", orgID)
-	data, err := c.doRequest("PUT", path, res)
+	data, err := c.doRequest(ctx, "PUT", path, res)
 	if err != nil {
 		return nil, err
 	}
@@ -132,9 +133,9 @@ func (c *Client) CreateResource(orgID string, res *Resource) (*Resource, error) 
 
 // GetResource issues GET /resource/{resourceId} and decodes the returned row
 // with decodeResource, which mirrors `requestHeaders` into `headers`.
-func (c *Client) GetResource(resID int64) (*Resource, error) {
+func (c *Client) GetResource(ctx context.Context, resID int64) (*Resource, error) {
 	path := fmt.Sprintf("/resource/%d", resID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -143,42 +144,42 @@ func (c *Client) GetResource(resID int64) (*Resource, error) {
 
 // UpdateResource issues POST /resource/{resourceId} and decodes the returned row
 // with decodeResource, which mirrors `requestHeaders` into `headers`.
-func (c *Client) UpdateResource(resID int64, res *Resource) (*Resource, error) {
+func (c *Client) UpdateResource(ctx context.Context, resID int64, res *Resource) (*Resource, error) {
 	path := fmt.Sprintf("/resource/%d", resID)
-	data, err := c.doRequest("POST", path, res)
+	data, err := c.doRequest(ctx, "POST", path, res)
 	if err != nil {
 		return nil, err
 	}
 	return decodeResource(data)
 }
 
-func (c *Client) UpdateResourceUsers(resID int64, users []string) error {
+func (c *Client) UpdateResourceUsers(ctx context.Context, resID int64, users []string) error {
 	path := fmt.Sprintf("/resource/%d/users", resID)
 	payload := ResourceUsers{
 		UserIds: users,
 	}
-	_, err := c.doRequest("POST", path, payload)
+	_, err := c.doRequest(ctx, "POST", path, payload)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func (c *Client) UpdateResourceRoles(resID int64, roles []int64) error {
+func (c *Client) UpdateResourceRoles(ctx context.Context, resID int64, roles []int64) error {
 	path := fmt.Sprintf("/resource/%d/roles", resID)
 	payload := ResourceRoles{
 		RoleIds: roles,
 	}
-	_, err := c.doRequest("POST", path, payload)
+	_, err := c.doRequest(ctx, "POST", path, payload)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func (c *Client) GetResourceUsers(resID int64) ([]string, error) {
+func (c *Client) GetResourceUsers(ctx context.Context, resID int64) ([]string, error) {
 	path := fmt.Sprintf("/resource/%d/users", resID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -200,9 +201,9 @@ func (c *Client) GetResourceUsers(resID int64) ([]string, error) {
 	return list, nil
 }
 
-func (c *Client) GetResourceRoles(resID int64) ([]int64, error) {
+func (c *Client) GetResourceRoles(ctx context.Context, resID int64) ([]int64, error) {
 	path := fmt.Sprintf("/resource/%d/roles", resID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -225,15 +226,15 @@ func (c *Client) GetResourceRoles(resID int64) ([]int64, error) {
 	return list, nil
 }
 
-func (c *Client) DeleteResource(resID int64) error {
+func (c *Client) DeleteResource(ctx context.Context, resID int64) error {
 	path := fmt.Sprintf("/resource/%d", resID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }
 
-func (c *Client) GetEmailWhiteList(resdID int64) ([]string, error) {
+func (c *Client) GetEmailWhiteList(ctx context.Context, resdID int64) ([]string, error) {
 	path := fmt.Sprintf("/resource/%d/whitelist", resdID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -258,12 +259,12 @@ func (c *Client) GetEmailWhiteList(resdID int64) ([]string, error) {
 	return list, nil
 }
 
-func (c *Client) UpdateEmailWhitelist(resID int64, emailAddresses []string) error {
+func (c *Client) UpdateEmailWhitelist(ctx context.Context, resID int64, emailAddresses []string) error {
 	path := fmt.Sprintf("/resource/%d/whitelist", resID)
 	var wrapper struct {
 		Emails []string `json:"emails"`
 	}
 	wrapper.Emails = emailAddresses
-	_, err := c.doRequest("POST", path, wrapper)
+	_, err := c.doRequest(ctx, "POST", path, wrapper)
 	return err
 }

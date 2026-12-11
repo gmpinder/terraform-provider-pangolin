@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -126,9 +127,9 @@ func (opts *VirtualApiKeyListOptions) query() string {
 // CreateVirtualApiKey issues PUT /org/{orgId}/virtual-api-key (201). The
 // response carries the plaintext secret under Secret; later reads of the same
 // shape carry it too, but update and list responses do not.
-func (c *Client) CreateVirtualApiKey(orgID string, body *VirtualApiKeyCreate) (*VirtualApiKey, error) {
+func (c *Client) CreateVirtualApiKey(ctx context.Context, orgID string, body *VirtualApiKeyCreate) (*VirtualApiKey, error) {
 	path := fmt.Sprintf("/org/%s/virtual-api-key", orgID)
-	data, err := c.doRequest("PUT", path, body)
+	data, err := c.doRequest(ctx, "PUT", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -141,9 +142,9 @@ func (c *Client) CreateVirtualApiKey(orgID string, body *VirtualApiKeyCreate) (*
 
 // GetVirtualApiKey issues GET /virtual-api-key/{virtualApiKeyId}, including
 // the decrypted secret. A missing key yields a NotFoundError.
-func (c *Client) GetVirtualApiKey(virtualAPIKeyID string) (*VirtualApiKey, error) {
+func (c *Client) GetVirtualApiKey(ctx context.Context, virtualAPIKeyID string) (*VirtualApiKey, error) {
 	path := fmt.Sprintf("/virtual-api-key/%s", url.PathEscape(virtualAPIKeyID))
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -156,9 +157,9 @@ func (c *Client) GetVirtualApiKey(virtualAPIKeyID string) (*VirtualApiKey, error
 
 // UpdateVirtualApiKey issues POST /virtual-api-key/{virtualApiKeyId}. The
 // response omits the secret; the previously read Secret value must be kept.
-func (c *Client) UpdateVirtualApiKey(virtualAPIKeyID string, body *VirtualApiKeyUpdate) (*VirtualApiKey, error) {
+func (c *Client) UpdateVirtualApiKey(ctx context.Context, virtualAPIKeyID string, body *VirtualApiKeyUpdate) (*VirtualApiKey, error) {
 	path := fmt.Sprintf("/virtual-api-key/%s", url.PathEscape(virtualAPIKeyID))
-	data, err := c.doRequest("POST", path, body)
+	data, err := c.doRequest(ctx, "POST", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -172,17 +173,17 @@ func (c *Client) UpdateVirtualApiKey(virtualAPIKeyID string, body *VirtualApiKey
 // DeleteVirtualApiKey issues DELETE /virtual-api-key/{virtualApiKeyId} (a
 // hard delete). A 404 arrives as a NotFoundError so the caller can treat an
 // already-gone key as deleted.
-func (c *Client) DeleteVirtualApiKey(virtualAPIKeyID string) error {
+func (c *Client) DeleteVirtualApiKey(ctx context.Context, virtualAPIKeyID string) error {
 	path := fmt.Sprintf("/virtual-api-key/%s", url.PathEscape(virtualAPIKeyID))
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }
 
 // ListVirtualApiKeys issues GET /org/{orgId}/virtual-api-keys. Only manual
 // keys are listed and no response item carries the secret.
-func (c *Client) ListVirtualApiKeys(orgID string, opts *VirtualApiKeyListOptions) ([]VirtualApiKey, *Pagination, error) {
+func (c *Client) ListVirtualApiKeys(ctx context.Context, orgID string, opts *VirtualApiKeyListOptions) ([]VirtualApiKey, *Pagination, error) {
 	path := fmt.Sprintf("/org/%s/virtual-api-keys%s", orgID, opts.query())
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, nil, err
 	}

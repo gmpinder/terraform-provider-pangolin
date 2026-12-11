@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -16,7 +17,7 @@ import (
 // testAccDeleteRuleOutOfBand issues the DELETE a non-Terraform actor would
 // issue for the rule held in state: the parent resource_id and the rule's own
 // id.
-func testAccDeleteRuleOutOfBand(id string, attributes map[string]string) error {
+func testAccDeleteRuleOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
 	owner, err := strconv.ParseInt(attributes["resource_id"], 10, 64)
 	if err != nil {
 		return fmt.Errorf("rule %q has a non-integer resource_id %q", id, attributes["resource_id"])
@@ -27,7 +28,7 @@ func testAccDeleteRuleOutOfBand(id string, attributes map[string]string) error {
 		return fmt.Errorf("rule id %q is not an integer", id)
 	}
 
-	return client.NewClient(testURL, testToken).DeleteRule(owner, own)
+	return client.NewClient(testURL, testToken).DeleteRule(ctx, owner, own)
 }
 
 // testAccRuleDisappearsChecks asserts the rule's five attributes. The
@@ -121,7 +122,7 @@ func testAccCheckRuleGone(id string, attributes map[string]string) error {
 	}
 
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetRule(owner, own); err == nil {
+	if _, err := c.GetRule(context.Background(), owner, own); err == nil {
 		return fmt.Errorf("rule %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

@@ -34,9 +34,11 @@ var (
 )
 
 func testAccPreCheck(t *testing.T) {
+	t.Helper()
+
 	// Verify API is reachable
 	c := client.NewClient(testURL, testToken)
-	_, err := c.ListSites(testOrgID)
+	_, err := c.ListSites(t.Context(), testOrgID)
 	if err != nil {
 		t.Fatalf("API unreachable or invalid credentials: %v", err)
 	}
@@ -65,7 +67,7 @@ func testAccCheckGoneAfterDestroy(typeName string, gone func(id string, attribut
 				}
 
 				if err := gone(objectState.Primary.ID, objectState.Primary.Attributes); err != nil {
-					return fmt.Errorf("%q survived destroy: %s", key, err)
+					return fmt.Errorf("%q survived destroy: %w", key, err)
 				}
 			}
 		}
@@ -124,12 +126,12 @@ func stateAttributeValueToString(value any) (string, bool) {
 // deleteOutOfBandStateCheck simulates a non-Terraform actor deleting the
 // object addressed by resourceName, so the next plan must tolerate a Read that
 // finds nothing and destroy must tolerate a DELETE that answers 404. The
-// issueDelete callback receives the instance's id and its attributes and
-// issues the object specific request.
+// issueDelete callback receives the check's context, the instance's id and its
+// attributes, and issues the object specific request.
 type deleteOutOfBandStateCheck struct {
 	typeName    string
 	resource    string
-	issueDelete func(id string, attributes map[string]string) error
+	issueDelete func(ctx context.Context, id string, attributes map[string]string) error
 }
 
 func (c deleteOutOfBandStateCheck) CheckState(ctx context.Context, req statecheck.CheckStateRequest, resp *statecheck.CheckStateResponse) {
@@ -157,12 +159,12 @@ func (c deleteOutOfBandStateCheck) CheckState(ctx context.Context, req statechec
 		return
 	}
 
-	resp.Error = c.issueDelete(id, attributes)
+	resp.Error = c.issueDelete(ctx, id, attributes)
 }
 
 // testAccDeleteOutOfBandStateCheck builds the ConfigStateChecks form of the
 // out-of-band delete for a test step.
-func testAccDeleteOutOfBandStateCheck(typeName string, resourceName string, issueDelete func(id string, attributes map[string]string) error) statecheck.StateCheck {
+func testAccDeleteOutOfBandStateCheck(typeName string, resourceName string, issueDelete func(ctx context.Context, id string, attributes map[string]string) error) statecheck.StateCheck {
 	return deleteOutOfBandStateCheck{
 		typeName:    typeName,
 		resource:    resourceName,

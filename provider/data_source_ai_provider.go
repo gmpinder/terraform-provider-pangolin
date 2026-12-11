@@ -161,7 +161,7 @@ func (d *aiProviderDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		)
 	}
 
-	provider, err := d.client.GetAiProviderByNiceID(data.OrgID.ValueString(), data.NiceID.ValueString())
+	provider, err := d.client.GetAiProviderByNiceID(ctx, data.OrgID.ValueString(), data.NiceID.ValueString())
 	if err != nil {
 		if client.IsNotFound(err) {
 			notFound()

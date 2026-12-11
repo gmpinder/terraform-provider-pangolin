@@ -681,22 +681,8 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 
 	checkConflicts(data, &resp.Diagnostics)
 
-	var headers []client.ResourceHeader
-
-	if !data.Headers.IsNull() {
-		h := make([]resourceHeader, len(data.Headers.Elements()))
-		resp.Diagnostics.Append(data.Headers.ElementsAs(ctx, &h, false)...)
-
-		headers = make([]client.ResourceHeader, len(h))
-
-		for i, header := range h {
-			headers[i] = client.ResourceHeader{
-				Name:  header.Name.ValueString(),
-				Value: header.Value.ValueString(),
-			}
-		}
-	}
-
+	headers, diags := resourceHeaders(ctx, data.Headers)
+	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -715,12 +701,58 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 		createResource.ProxyPort = data.ProxyPort.ValueInt32Pointer()
 	}
 
-	created, err := r.client.CreateResource(data.OrgID.ValueString(), createResource)
+	created, err := r.client.CreateResource(ctx, data.OrgID.ValueString(), createResource)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating resource", err.Error())
 		return
 	}
 
+	resourceSettleCreated(&data, created)
+
+	updateResource := resourcePostCreateUpdate(data, headers)
+
+	updated, err := r.client.UpdateResource(ctx, *created.ID, updateResource)
+
+	if err != nil {
+		resp.Diagnostics.AddError("Error adding extra properties to resource during creation", err.Error())
+	} else {
+		resourceApplyPostCreateUpdate(&data, updated)
+	}
+
+	r.createEmailWhitelist(ctx, data, *created.ID, &resp.Diagnostics)
+
+	r.createSSOAccess(ctx, data, *created.ID, &resp.Diagnostics)
+
+	data.ID = types.Int64PointerValue(created.ID)
+
+	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+// resourceHeaders marshals the plan's headers list into client structs,
+// reporting a nil slice for a null list so the request body omits the key.
+func resourceHeaders(ctx context.Context, list types.List) ([]client.ResourceHeader, diag.Diagnostics) {
+	if list.IsNull() {
+		return nil, nil
+	}
+	h := make([]resourceHeader, len(list.Elements()))
+	diags := list.ElementsAs(ctx, &h, false)
+	if diags.HasError() {
+		return nil, diags
+	}
+	headers := make([]client.ResourceHeader, len(h))
+	for i, header := range h {
+		headers[i] = client.ResourceHeader{
+			Name:  header.Name.ValueString(),
+			Value: header.Value.ValueString(),
+		}
+	}
+	return headers, diags
+}
+
+// resourceSettleCreated settles the Optional+Computed attributes the plan
+// left unknown from the create response, so the apply-consistency check sees
+// known values.
+func resourceSettleCreated(data *resourceResourceModel, created *client.Resource) {
 	if data.NiceId.IsUnknown() {
 		data.NiceId = types.StringPointerValue(created.NiceID)
 	}
@@ -756,7 +788,12 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 	if data.ProxyProtocolVersion.IsUnknown() {
 		data.ProxyProtocolVersion = types.Int32PointerValue(created.ProxyProtocolVersion)
 	}
+}
 
+// resourcePostCreateUpdate builds the body of the follow-up call that adds
+// the attributes the create call does not carry, branching on the planned
+// mode the same way the create body does.
+func resourcePostCreateUpdate(data resourceResourceModel, headers []client.ResourceHeader) *client.Resource {
 	updateResource := &client.Resource{
 		Enabled: data.Enabled.ValueBoolPointer(),
 		NiceID:  data.NiceId.ValueStringPointer(),
@@ -774,66 +811,67 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 		updateResource.ProxyProtocol = data.ProxyProtocol.ValueBoolPointer()
 		updateResource.ProxyProtocolVersion = data.ProxyProtocolVersion.ValueInt32Pointer()
 	}
+	return updateResource
+}
 
-	updated, err := r.client.UpdateResource(*created.ID, updateResource)
+// resourceApplyPostCreateUpdate copies the follow-up call's response into
+// the model, once it succeeds.
+func resourceApplyPostCreateUpdate(data *resourceResourceModel, updated *client.Resource) {
+	data.NiceId = types.StringPointerValue(updated.NiceID)
+	data.EmailWhitelistEnabled = types.BoolPointerValue(updated.EmailWhitelistEnabled)
+	data.ApplyRules = types.BoolPointerValue(updated.ApplyRules)
+	data.StickySession = types.BoolPointerValue(updated.StickySession)
+	data.Ssl = types.BoolPointerValue(updated.Ssl)
+	data.BlockAccess = types.BoolPointerValue(updated.BlockAccess)
+	data.Sso = types.BoolPointerValue(updated.Sso)
+	data.ProxyProtocol = types.BoolPointerValue(updated.ProxyProtocol)
+}
 
+// createEmailWhitelist pushes the planned email whitelist after a successful
+// create. A conversion failure or an API error adds a diagnostic but never
+// aborts the create; the resource lands in state either way.
+func (r *resourceResource) createEmailWhitelist(ctx context.Context, data resourceResourceModel, resourceID int64, diags *diag.Diagnostics) {
+	if !data.EmailWhitelistEnabled.ValueBool() {
+		return
+	}
+	var emails []string
+	listDiags := data.EmailWhiteList.ElementsAs(ctx, &emails, false)
+	if listDiags.HasError() {
+		diags.Append(listDiags...)
+		return
+	}
+	err := r.client.UpdateEmailWhitelist(ctx, resourceID, emails)
 	if err != nil {
-		resp.Diagnostics.AddError("Error adding extra properties to resource during creation", err.Error())
-	} else {
-		data.NiceId = types.StringPointerValue(updated.NiceID)
-		data.EmailWhitelistEnabled = types.BoolPointerValue(updated.EmailWhitelistEnabled)
-		data.ApplyRules = types.BoolPointerValue(updated.ApplyRules)
-		data.StickySession = types.BoolPointerValue(updated.StickySession)
-		data.Ssl = types.BoolPointerValue(updated.Ssl)
-		data.BlockAccess = types.BoolPointerValue(updated.BlockAccess)
-		data.Sso = types.BoolPointerValue(updated.Sso)
-		data.ProxyProtocol = types.BoolPointerValue(updated.ProxyProtocol)
+		diags.AddError("error updating email whitelist", err.Error())
+	}
+}
+
+// createSSOAccess pushes the planned roles and users after a successful
+// create. Both sub-calls run even when a list conversion failed, and
+// failures add diagnostics without aborting the create.
+func (r *resourceResource) createSSOAccess(ctx context.Context, data resourceResourceModel, resourceID int64, diags *diag.Diagnostics) {
+	if !data.Sso.ValueBool() {
+		return
+	}
+	var roles []int64
+	rolesDiags := data.Roles.ElementsAs(ctx, &roles, false)
+	if rolesDiags.HasError() {
+		diags.Append(rolesDiags...)
+	}
+	err := r.client.UpdateResourceRoles(ctx, resourceID, roles)
+	if err != nil {
+		diags.AddError("error updating roles", err.Error())
 	}
 
-	if data.EmailWhitelistEnabled.ValueBool() {
-		var emails []string
-		diags := data.EmailWhiteList.ElementsAs(ctx, &emails, false)
-
-		if diags.HasError() {
-			resp.Diagnostics.Append(diags...)
-		} else {
-			err = r.client.UpdateEmailWhitelist(*created.ID, emails)
-
-			if err != nil {
-				resp.Diagnostics.AddError("error updating email whitelist", err.Error())
-			}
-		}
+	var users []string
+	usersDiags := data.Users.ElementsAs(ctx, &users, false)
+	if usersDiags.HasError() {
+		diags.Append(usersDiags...)
 	}
-
-	if data.Sso.ValueBool() {
-		var roles []int64
-		diags := data.Roles.ElementsAs(ctx, &roles, false)
-
-		if diags.HasError() {
-			resp.Diagnostics.Append(diags...)
-		}
-		err = r.client.UpdateResourceRoles(*created.ID, roles)
-
-		if err != nil {
-			resp.Diagnostics.AddError("error updating roles", err.Error())
-		}
-
-		var users []string
-		diags = data.Users.ElementsAs(ctx, &users, false)
-
-		if diags.HasError() {
-			resp.Diagnostics.Append(diags...)
-		}
-		err = r.client.UpdateResourceUsers(*created.ID, users)
-
-		if err != nil {
-			resp.Diagnostics.AddError("error updating users", err.Error())
-		}
+	err = r.client.UpdateResourceUsers(ctx, resourceID, users)
+	if err != nil {
+		diags.AddError("error updating users", err.Error())
 	}
-
-	data.ID = types.Int64PointerValue(created.ID)
-
-	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
 // rawMode reports whether mode is one of the raw proxy modes (tcp or udp),
@@ -883,7 +921,7 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
-	res, err := r.client.GetResource(data.ID.ValueInt64())
+	res, err := r.client.GetResource(ctx, data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The resource was deleted out-of-band, so drop it from state and
@@ -931,7 +969,7 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 	data.TlsServerName = types.StringPointerValue(res.TlsServerName)
 
 	if data.EmailWhitelistEnabled.ValueBool() {
-		emails, err := r.client.GetEmailWhiteList(*res.ID)
+		emails, err := r.client.GetEmailWhiteList(ctx, *res.ID)
 		if err != nil {
 			resp.Diagnostics.AddError("error reading email whitelist", err.Error())
 		} else {
@@ -946,7 +984,7 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 	}
 
 	if data.Sso.ValueBool() {
-		users, err := r.client.GetResourceUsers(*res.ID)
+		users, err := r.client.GetResourceUsers(ctx, *res.ID)
 		if err != nil {
 			resp.Diagnostics.AddError("error getting user list", err.Error())
 		} else {
@@ -959,7 +997,7 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 			}
 		}
 
-		roles, err := r.client.GetResourceRoles(*res.ID)
+		roles, err := r.client.GetResourceRoles(ctx, *res.ID)
 		if err != nil {
 			resp.Diagnostics.AddError("error getting user list", err.Error())
 		} else {
@@ -1040,7 +1078,7 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		res.ProxyProtocolVersion = data.ProxyProtocolVersion.ValueInt32Pointer()
 	}
 
-	_, err := r.client.UpdateResource(state.ID.ValueInt64(), res)
+	_, err := r.client.UpdateResource(ctx, state.ID.ValueInt64(), res)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating resource", err.Error())
 		return
@@ -1053,7 +1091,7 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		if diags.HasError() {
 			resp.Diagnostics.Append(diags...)
 		} else {
-			err = r.client.UpdateEmailWhitelist(state.ID.ValueInt64(), emails)
+			err = r.client.UpdateEmailWhitelist(ctx, state.ID.ValueInt64(), emails)
 
 			if err != nil {
 				resp.Diagnostics.AddError("error updating email whitelist", err.Error())
@@ -1068,7 +1106,7 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		if diags.HasError() {
 			resp.Diagnostics.Append(diags...)
 		} else {
-			err = r.client.UpdateResourceRoles(state.ID.ValueInt64(), roles)
+			err = r.client.UpdateResourceRoles(ctx, state.ID.ValueInt64(), roles)
 
 			if err != nil {
 				resp.Diagnostics.AddError("error updating roles", err.Error())
@@ -1081,7 +1119,7 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		if diags.HasError() {
 			resp.Diagnostics.Append(diags...)
 		} else {
-			err = r.client.UpdateResourceUsers(state.ID.ValueInt64(), users)
+			err = r.client.UpdateResourceUsers(ctx, state.ID.ValueInt64(), users)
 
 			if err != nil {
 				resp.Diagnostics.AddError("error updating users", err.Error())
@@ -1100,7 +1138,7 @@ func (r *resourceResource) Delete(ctx context.Context, req resource.DeleteReques
 		return
 	}
 
-	err := r.client.DeleteResource(data.ID.ValueInt64())
+	err := r.client.DeleteResource(ctx, data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The resource is already gone, which is the desired end state.

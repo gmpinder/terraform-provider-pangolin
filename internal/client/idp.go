@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -38,9 +39,9 @@ type IdpGet struct {
 }
 
 // CreateIdP creates a new OIDC IdP
-func (c *Client) CreateIdP(idp *IdpPost) (*Idp, error) {
+func (c *Client) CreateIdP(ctx context.Context, idp *IdpPost) (*Idp, error) {
 	path := "/idp/oidc"
-	data, err := c.doRequest("PUT", path, idp)
+	data, err := c.doRequest(ctx, "PUT", path, idp)
 	if err != nil {
 		return nil, err
 	}
@@ -50,9 +51,9 @@ func (c *Client) CreateIdP(idp *IdpPost) (*Idp, error) {
 }
 
 // GetIdP retrieves an OIDC IdP by ID
-func (c *Client) GetIdP(idpID int64) (*IdpGet, error) {
+func (c *Client) GetIdP(ctx context.Context, idpID int64) (*IdpGet, error) {
 	path := fmt.Sprintf("/idp/%d", idpID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -62,9 +63,9 @@ func (c *Client) GetIdP(idpID int64) (*IdpGet, error) {
 }
 
 // UpdateIdP updates an existing OIDC IdP
-func (c *Client) UpdateIdP(idpID int64, idp *IdpPost) (*Idp, error) {
+func (c *Client) UpdateIdP(ctx context.Context, idpID int64, idp *IdpPost) (*Idp, error) {
 	path := fmt.Sprintf("/idp/%d/oidc", idpID)
-	data, err := c.doRequest("POST", path, idp)
+	data, err := c.doRequest(ctx, "POST", path, idp)
 	if err != nil {
 		return nil, err
 	}
@@ -74,8 +75,8 @@ func (c *Client) UpdateIdP(idpID int64, idp *IdpPost) (*Idp, error) {
 }
 
 // DeleteOIDCIdP deletes an OIDC IdP by ID
-func (c *Client) DeleteOIDCIdP(idpID int64) error {
+func (c *Client) DeleteOIDCIdP(ctx context.Context, idpID int64) error {
 	path := fmt.Sprintf("/idp/%d", idpID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }

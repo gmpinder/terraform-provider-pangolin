@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -91,13 +92,13 @@ resource "pangolin_idp" "test" {
 // testAccDeleteIdpOutOfBand issues the DELETE a non-Terraform actor would issue
 // for the idp held in state: an idp's id is its own numeric id, so there is no
 // parent to resolve.
-func testAccDeleteIdpOutOfBand(id string, attributes map[string]string) error {
+func testAccDeleteIdpOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
 	own, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return fmt.Errorf("idp id %q is not an integer", id)
 	}
 
-	return client.NewClient(testURL, testToken).DeleteOIDCIdP(own)
+	return client.NewClient(testURL, testToken).DeleteOIDCIdP(ctx, own)
 }
 
 // testAccIDPOidcDisappearsChecks asserts the idp's attributes for the idp
@@ -162,7 +163,7 @@ func testAccCheckIdpGone(id string, attributes map[string]string) error {
 	}
 
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetIdP(own); err == nil {
+	if _, err := c.GetIdP(context.Background(), own); err == nil {
 		return fmt.Errorf("idp %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

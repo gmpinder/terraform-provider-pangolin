@@ -30,8 +30,8 @@ Manages a global OIDC Identity Provider.
 - `auto_provision` (Boolean) Whether to auto-provision users.
 - `default_org_mapping` (String) The default organization mapping to map a user to an organization. This property uses [JMES](https://jmespath.org/tutorial.html) syntax for mapping.
 - `default_role_mapping` (String) The default role mapping to map a user to a role. This property uses [JMES](https://jmespath.org/tutorial.html) syntax for mapping.
-- `email_path` (String) The email path (nullable).
-- `name_path` (String) The name path (nullable).
+- `email_path` (String) The email path. When omitted, the value stored on the server is kept.
+- `name_path` (String) The name path. When omitted, the value stored on the server is kept.
 - `variant` (String) The IdP variant (oidc, google, azure).
 
 ### Read-Only

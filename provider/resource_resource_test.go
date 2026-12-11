@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -565,13 +566,13 @@ resource "pangolin_resource" "test" {
 
 // testAccDeleteResourceOutOfBand issues the DELETE a non-Terraform actor would
 // issue for the resource held in state: its own numeric id.
-func testAccDeleteResourceOutOfBand(id string, attributes map[string]string) error {
+func testAccDeleteResourceOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
 	own, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return fmt.Errorf("resource id %q is not an integer", id)
 	}
 
-	return client.NewClient(testURL, testToken).DeleteResource(own)
+	return client.NewClient(testURL, testToken).DeleteResource(ctx, own)
 }
 
 // testAccCheckResourceGone asks the API for the resource and returns nil only
@@ -583,7 +584,7 @@ func testAccCheckResourceGone(id string, attributes map[string]string) error {
 	}
 
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetResource(own); err == nil {
+	if _, err := c.GetResource(context.Background(), own); err == nil {
 		return fmt.Errorf("resource %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

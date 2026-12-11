@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -46,7 +47,7 @@ type SiteResourceCreate struct {
 }
 
 // CreateSiteResource issues PUT /org/{orgId}/site-resource.
-func (c *Client) CreateSiteResource(orgID string, res *SiteResource) (*SiteResource, error) {
+func (c *Client) CreateSiteResource(ctx context.Context, orgID string, res *SiteResource) (*SiteResource, error) {
 	// Project res onto the create-only shape: the provider sets Enabled
 	// (provider/resource_site_resource.go:357), but the create body rejects
 	// it. The response is the DB row and does carry enabled, so decode into
@@ -65,7 +66,7 @@ func (c *Client) CreateSiteResource(orgID string, res *SiteResource) (*SiteResou
 		DisableIcmp:        res.DisableIcmp,
 	}
 	path := fmt.Sprintf("/org/%s/site-resource", orgID)
-	data, err := c.doRequest("PUT", path, body)
+	data, err := c.doRequest(ctx, "PUT", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -74,9 +75,9 @@ func (c *Client) CreateSiteResource(orgID string, res *SiteResource) (*SiteResou
 	return &out, err
 }
 
-func (c *Client) ListSiteResources(orgID string) ([]SiteResource, error) {
+func (c *Client) ListSiteResources(ctx context.Context, orgID string) ([]SiteResource, error) {
 	path := fmt.Sprintf("/org/%s/site-resources", orgID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -87,8 +88,8 @@ func (c *Client) ListSiteResources(orgID string) ([]SiteResource, error) {
 	return out.SiteResources, err
 }
 
-func (c *Client) GetSiteResource(orgID string, resID int64) (*SiteResource, error) {
-	srList, err := c.ListSiteResources(orgID)
+func (c *Client) GetSiteResource(ctx context.Context, orgID string, resID int64) (*SiteResource, error) {
+	srList, err := c.ListSiteResources(ctx, orgID)
 	if err != nil {
 		return nil, err
 	}
@@ -101,9 +102,9 @@ func (c *Client) GetSiteResource(orgID string, resID int64) (*SiteResource, erro
 	return nil, &NotFoundError{Body: fmt.Sprintf("failed to find site resource %d for org %s", resID, orgID)}
 }
 
-func (c *Client) UpdateSiteResource(resID int64, res *SiteResource) (*SiteResource, error) {
+func (c *Client) UpdateSiteResource(ctx context.Context, resID int64, res *SiteResource) (*SiteResource, error) {
 	path := fmt.Sprintf("/site-resource/%d", resID)
-	data, err := c.doRequest("POST", path, res)
+	data, err := c.doRequest(ctx, "POST", path, res)
 	if err != nil {
 		return nil, err
 	}
@@ -112,15 +113,15 @@ func (c *Client) UpdateSiteResource(resID int64, res *SiteResource) (*SiteResour
 	return &out, err
 }
 
-func (c *Client) DeleteSiteResource(resID int64) error {
+func (c *Client) DeleteSiteResource(ctx context.Context, resID int64) error {
 	path := fmt.Sprintf("/site-resource/%d", resID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }
 
-func (c *Client) GetSiteResourceRoles(resID int64) ([]int, error) {
+func (c *Client) GetSiteResourceRoles(ctx context.Context, resID int64) ([]int, error) {
 	path := fmt.Sprintf("/site-resource/%d/roles", resID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -143,9 +144,9 @@ func (c *Client) GetSiteResourceRoles(resID int64) ([]int, error) {
 	return ids, nil
 }
 
-func (c *Client) GetSiteResourceUsers(resID int64) ([]string, error) {
+func (c *Client) GetSiteResourceUsers(ctx context.Context, resID int64) ([]string, error) {
 	path := fmt.Sprintf("/site-resource/%d/users", resID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -164,9 +165,9 @@ func (c *Client) GetSiteResourceUsers(resID int64) ([]string, error) {
 	return ids, nil
 }
 
-func (c *Client) GetSiteResourceClients(resID int64) ([]int, error) {
+func (c *Client) GetSiteResourceClients(ctx context.Context, resID int64) ([]int, error) {
 	path := fmt.Sprintf("/site-resource/%d/clients", resID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}

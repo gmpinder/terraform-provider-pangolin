@@ -347,7 +347,7 @@ func (r *targetResource) Create(ctx context.Context, req resource.CreateRequest,
 		target.HCTlsServerName = healthcheck.TlsServerName.ValueStringPointer()
 	}
 
-	created, err := r.client.CreateTarget(data.ResourceID.ValueInt64(), target)
+	created, err := r.client.CreateTarget(ctx, data.ResourceID.ValueInt64(), target)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating target", err.Error())
 		return
@@ -366,7 +366,7 @@ func (r *targetResource) Read(ctx context.Context, req resource.ReadRequest, res
 		return
 	}
 
-	target, err := r.client.GetTarget(data.ID.ValueInt64())
+	target, err := r.client.GetTarget(ctx, data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The target was deleted out-of-band, so drop it from state and let
@@ -511,7 +511,7 @@ func (r *targetResource) Update(ctx context.Context, req resource.UpdateRequest,
 		target.HCTlsServerName = healthcheck.TlsServerName.ValueStringPointer()
 	}
 
-	_, err := r.client.UpdateTarget(state.ID.ValueInt64(), target)
+	_, err := r.client.UpdateTarget(ctx, state.ID.ValueInt64(), target)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating target", err.Error())
 		return
@@ -529,7 +529,7 @@ func (r *targetResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		return
 	}
 
-	err := r.client.DeleteTarget(data.ID.ValueInt64())
+	err := r.client.DeleteTarget(ctx, data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The target is already gone, which is the desired end state.

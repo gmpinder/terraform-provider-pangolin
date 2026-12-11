@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -99,13 +100,13 @@ resource "pangolin_site_resource" "test_1" {
 
 // testAccDeleteSiteResourceOutOfBand issues the DELETE a non-Terraform actor
 // would issue for the site resource held in state: its own numeric id.
-func testAccDeleteSiteResourceOutOfBand(id string, attributes map[string]string) error {
+func testAccDeleteSiteResourceOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
 	own, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return fmt.Errorf("site resource id %q is not an integer", id)
 	}
 
-	return client.NewClient(testURL, testToken).DeleteSiteResource(own)
+	return client.NewClient(testURL, testToken).DeleteSiteResource(ctx, own)
 }
 
 // testAccSiteResourceDisappearsChecks asserts the site resource's attributes
@@ -203,7 +204,7 @@ func testAccCheckSiteResourceGone(id string, attributes map[string]string) error
 	}
 
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetSiteResource(attributes["org_id"], own); err == nil {
+	if _, err := c.GetSiteResource(context.Background(), attributes["org_id"], own); err == nil {
 		return fmt.Errorf("site resource %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

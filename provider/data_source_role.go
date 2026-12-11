@@ -74,7 +74,7 @@ func (d *roleDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		return
 	}
 
-	roles, err := d.client.ListRoles(data.OrgID.ValueString())
+	roles, err := d.client.ListRoles(ctx, data.OrgID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error listing roles", err.Error())
 		return

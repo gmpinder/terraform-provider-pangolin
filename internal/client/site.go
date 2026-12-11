@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -19,9 +20,9 @@ type SiteDefaults struct {
 	NewtSecret    string `json:"newtSecret"`
 }
 
-func (c *Client) GetSiteDefaults(orgID string) (*SiteDefaults, error) {
+func (c *Client) GetSiteDefaults(ctx context.Context, orgID string) (*SiteDefaults, error) {
 	path := fmt.Sprintf("/org/%s/pick-site-defaults", orgID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 
 	if err != nil {
 		return nil, err
@@ -45,9 +46,9 @@ type Site struct {
 	Type    *string `json:"type,omitempty"`
 }
 
-func (c *Client) ListSites(orgID string) ([]Site, error) {
+func (c *Client) ListSites(ctx context.Context, orgID string) ([]Site, error) {
 	path := fmt.Sprintf("/org/%s/sites", orgID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -58,9 +59,9 @@ func (c *Client) ListSites(orgID string) ([]Site, error) {
 	return wrapper.Sites, err
 }
 
-func (c *Client) GetSite(orgID string, siteID int64) (*Site, error) {
+func (c *Client) GetSite(ctx context.Context, orgID string, siteID int64) (*Site, error) {
 	path := fmt.Sprintf("/site/%d", siteID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -70,9 +71,9 @@ func (c *Client) GetSite(orgID string, siteID int64) (*Site, error) {
 	return &out, err
 }
 
-func (c *Client) UpdateSite(siteID int64, site *Site) (*Site, error) {
+func (c *Client) UpdateSite(ctx context.Context, siteID int64, site *Site) (*Site, error) {
 	path := fmt.Sprintf("/site/%d", siteID)
-	data, err := c.doRequest("POST", path, site)
+	data, err := c.doRequest(ctx, "POST", path, site)
 	if err != nil {
 		return nil, err
 	}
@@ -81,9 +82,9 @@ func (c *Client) UpdateSite(siteID int64, site *Site) (*Site, error) {
 	return &out, err
 }
 
-func (c *Client) CreateSite(orgID string, site *Site) (*Site, error) {
+func (c *Client) CreateSite(ctx context.Context, orgID string, site *Site) (*Site, error) {
 	path := fmt.Sprintf("/org/%s/site", orgID)
-	data, err := c.doRequest("PUT", path, site)
+	data, err := c.doRequest(ctx, "PUT", path, site)
 	if err != nil {
 		return nil, err
 	}
@@ -92,8 +93,8 @@ func (c *Client) CreateSite(orgID string, site *Site) (*Site, error) {
 	return &out, err
 }
 
-func (c *Client) DeleteSite(siteID int64) error {
+func (c *Client) DeleteSite(ctx context.Context, siteID int64) error {
 	path := fmt.Sprintf("/site/%d", siteID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }

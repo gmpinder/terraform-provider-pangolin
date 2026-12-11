@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -24,8 +25,8 @@ type Organization struct {
 	BillingOrgId                    *string `json:"billingOrgId,omitempty"`
 }
 
-func (c *Client) CreateOrganization(org *Organization) (*Organization, error) {
-	data, err := c.doRequest("PUT", "/org", org)
+func (c *Client) CreateOrganization(ctx context.Context, org *Organization) (*Organization, error) {
+	data, err := c.doRequest(ctx, "PUT", "/org", org)
 
 	if err != nil {
 		return nil, err
@@ -36,9 +37,9 @@ func (c *Client) CreateOrganization(org *Organization) (*Organization, error) {
 	return &out, err
 }
 
-func (c *Client) GetOrganization(orgID string) (*Organization, error) {
+func (c *Client) GetOrganization(ctx context.Context, orgID string) (*Organization, error) {
 	path := fmt.Sprintf("/org/%s", orgID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -48,17 +49,17 @@ func (c *Client) GetOrganization(orgID string) (*Organization, error) {
 	return &out, err
 }
 
-func (c *Client) DeleteOrganization(orgID string) error {
+func (c *Client) DeleteOrganization(ctx context.Context, orgID string) error {
 	path := fmt.Sprintf("/org/%s", orgID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func (c *Client) ListOrganizations() ([]Organization, error) {
-	data, err := c.doRequest("GET", "/orgs?limit=1000&offset=0", nil)
+func (c *Client) ListOrganizations(ctx context.Context) ([]Organization, error) {
+	data, err := c.doRequest(ctx, "GET", "/orgs?limit=1000&offset=0", nil)
 	if err != nil {
 		return nil, err
 	}

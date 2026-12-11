@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -20,9 +21,9 @@ type Rule struct {
 // packages can mirror it without drift.
 const RULE_PAGE_SIZE = 100
 
-func (c *Client) CreateRule(resourceID int64, rule *Rule) (*Rule, error) {
+func (c *Client) CreateRule(ctx context.Context, resourceID int64, rule *Rule) (*Rule, error) {
 	path := fmt.Sprintf("/resource/%d/rule", resourceID)
-	data, err := c.doRequest("PUT", path, rule)
+	data, err := c.doRequest(ctx, "PUT", path, rule)
 	if err != nil {
 		return nil, err
 	}
@@ -31,9 +32,9 @@ func (c *Client) CreateRule(resourceID int64, rule *Rule) (*Rule, error) {
 	return &out, err
 }
 
-func (c *Client) UpdateRule(resourceID int64, ruleID int64, rule *Rule) (*Rule, error) {
+func (c *Client) UpdateRule(ctx context.Context, resourceID int64, ruleID int64, rule *Rule) (*Rule, error) {
 	path := fmt.Sprintf("/resource/%d/rule/%d", resourceID, ruleID)
-	data, err := c.doRequest("POST", path, rule)
+	data, err := c.doRequest(ctx, "POST", path, rule)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +50,7 @@ func (c *Client) UpdateRule(resourceID int64, ruleID int64, rule *Rule) (*Rule, 
 // offset by the number of items the page actually returned, not by the
 // requested page size: a server-side clamp of limit below the requested size
 // would otherwise skip items. Terminate only on an empty page.
-func (c *Client) ListRules(resourceID int64) ([]Rule, error) {
+func (c *Client) ListRules(ctx context.Context, resourceID int64) ([]Rule, error) {
 	path := fmt.Sprintf("/resource/%d/rules", resourceID)
 
 	var rules []Rule
@@ -57,7 +58,7 @@ func (c *Client) ListRules(resourceID int64) ([]Rule, error) {
 	var prevData []byte
 	for {
 		query := fmt.Sprintf("%s?limit=%d&offset=%d", path, RULE_PAGE_SIZE, seen)
-		data, err := c.doRequest("GET", query, nil)
+		data, err := c.doRequest(ctx, "GET", query, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -88,8 +89,8 @@ func (c *Client) ListRules(resourceID int64) ([]Rule, error) {
 	return rules, nil
 }
 
-func (c *Client) GetRule(resourceID int64, ruleID int64) (*Rule, error) {
-	rules, err := c.ListRules(resourceID)
+func (c *Client) GetRule(ctx context.Context, resourceID int64, ruleID int64) (*Rule, error) {
+	rules, err := c.ListRules(ctx, resourceID)
 	if err != nil {
 		return nil, err
 	}
@@ -102,8 +103,8 @@ func (c *Client) GetRule(resourceID int64, ruleID int64) (*Rule, error) {
 	return nil, &NotFoundError{Body: fmt.Sprintf("failed to get rule %d on resource %d", ruleID, resourceID)}
 }
 
-func (c *Client) DeleteRule(resourceID int64, ruleID int64) error {
+func (c *Client) DeleteRule(ctx context.Context, resourceID int64, ruleID int64) error {
 	path := fmt.Sprintf("/resource/%d/rule/%d", resourceID, ruleID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }

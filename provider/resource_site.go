@@ -168,7 +168,7 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 
 	if data.Type.ValueString() == "newt" {
-		defaults, err := r.client.GetSiteDefaults(data.OrgID.ValueString())
+		defaults, err := r.client.GetSiteDefaults(ctx, data.OrgID.ValueString())
 
 		if err != nil {
 			resp.Diagnostics.AddError("Error retrieving site defaults", err.Error())
@@ -193,7 +193,7 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 		site.Secret = &defaults.NewtSecret
 	}
 
-	created, err := r.client.CreateSite(data.OrgID.ValueString(), site)
+	created, err := r.client.CreateSite(ctx, data.OrgID.ValueString(), site)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating site", err.Error())
 		return
@@ -212,7 +212,7 @@ func (r *siteResource) Create(ctx context.Context, req resource.CreateRequest, r
 			NiceId: data.NiceId.ValueStringPointer(),
 		}
 
-		updated, err := r.client.UpdateSite(*created.ID, su)
+		updated, err := r.client.UpdateSite(ctx, *created.ID, su)
 
 		if err != nil {
 			resp.Diagnostics.AddError("Error updating `nice_id`", err.Error())
@@ -234,7 +234,7 @@ func (r *siteResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	site, err := r.client.GetSite(data.OrgID.ValueString(), data.ID.ValueInt64())
+	site, err := r.client.GetSite(ctx, data.OrgID.ValueString(), data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The site was deleted out-of-band, so drop it from state and let
@@ -292,7 +292,7 @@ func (r *siteResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		site.NiceId = data.NiceId.ValueStringPointer()
 	}
 
-	_, err := r.client.UpdateSite(state.ID.ValueInt64(), site)
+	_, err := r.client.UpdateSite(ctx, state.ID.ValueInt64(), site)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating site", err.Error())
 		return
@@ -310,7 +310,7 @@ func (r *siteResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 
-	err := r.client.DeleteSite(data.ID.ValueInt64())
+	err := r.client.DeleteSite(ctx, data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The site is already gone, which is the desired end state.

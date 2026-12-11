@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -50,13 +51,13 @@ func TestAccTarget_Basic(t *testing.T) {
 
 // testAccDeleteTargetOutOfBand issues the DELETE a non-Terraform actor would
 // issue for the target held in state: the target's own id.
-func testAccDeleteTargetOutOfBand(id string, attributes map[string]string) error {
+func testAccDeleteTargetOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
 	own, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return fmt.Errorf("target id %q is not an integer", id)
 	}
 
-	return client.NewClient(testURL, testToken).DeleteTarget(own)
+	return client.NewClient(testURL, testToken).DeleteTarget(ctx, own)
 }
 
 // testAccTargetDisappearsChecks asserts the target's attributes. The
@@ -147,7 +148,7 @@ func testAccCheckTargetGone(id string, attributes map[string]string) error {
 	}
 
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetTarget(own); err == nil {
+	if _, err := c.GetTarget(context.Background(), own); err == nil {
 		return fmt.Errorf("target %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

@@ -364,7 +364,7 @@ func (r *aiBudgetResource) Create(ctx context.Context, req resource.CreateReques
 		Enabled:         aiBudgetBoolPtr(data.Enabled),
 	}
 
-	created, err := r.client.CreateAiBudget(data.OrgID.ValueString(), body)
+	created, err := r.client.CreateAiBudget(ctx, data.OrgID.ValueString(), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating AI budget", err.Error())
 		return
@@ -383,7 +383,7 @@ func (r *aiBudgetResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
-	budget, err := r.client.GetAiBudget(int(data.ID.ValueInt64()))
+	budget, err := r.client.GetAiBudget(ctx, int(data.ID.ValueInt64()))
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The AI budget was deleted out-of-band, so drop it from state
@@ -469,7 +469,7 @@ func (r *aiBudgetResource) Update(ctx context.Context, req resource.UpdateReques
 		body.Enabled = aiBudgetBoolPtr(data.Enabled)
 	}
 
-	updated, err := r.client.UpdateAiBudget(int(state.ID.ValueInt64()), body)
+	updated, err := r.client.UpdateAiBudget(ctx, int(state.ID.ValueInt64()), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating AI budget", err.Error())
 		return
@@ -489,7 +489,7 @@ func (r *aiBudgetResource) Delete(ctx context.Context, req resource.DeleteReques
 		return
 	}
 
-	err := r.client.DeleteAiBudget(int(data.ID.ValueInt64()))
+	err := r.client.DeleteAiBudget(ctx, int(data.ID.ValueInt64()))
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The AI budget is already gone, which is the desired end state.

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -41,9 +42,9 @@ type AiModelUpdate struct {
 }
 
 // CreateAiModel issues PUT /ai-provider/{providerId}/model (201).
-func (c *Client) CreateAiModel(providerID int, body *AiModelCreate) (*AiModel, error) {
+func (c *Client) CreateAiModel(ctx context.Context, providerID int, body *AiModelCreate) (*AiModel, error) {
 	path := fmt.Sprintf("/ai-provider/%d/model", providerID)
-	data, err := c.doRequest("PUT", path, body)
+	data, err := c.doRequest(ctx, "PUT", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -56,9 +57,9 @@ func (c *Client) CreateAiModel(providerID int, body *AiModelCreate) (*AiModel, e
 
 // GetAiModel issues GET /ai-model/{modelId}. A missing model yields a
 // NotFoundError.
-func (c *Client) GetAiModel(modelID int) (*AiModel, error) {
+func (c *Client) GetAiModel(ctx context.Context, modelID int) (*AiModel, error) {
 	path := fmt.Sprintf("/ai-model/%d", modelID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -70,9 +71,9 @@ func (c *Client) GetAiModel(modelID int) (*AiModel, error) {
 }
 
 // UpdateAiModel issues POST /ai-model/{modelId}.
-func (c *Client) UpdateAiModel(modelID int, body *AiModelUpdate) (*AiModel, error) {
+func (c *Client) UpdateAiModel(ctx context.Context, modelID int, body *AiModelUpdate) (*AiModel, error) {
 	path := fmt.Sprintf("/ai-model/%d", modelID)
-	data, err := c.doRequest("POST", path, body)
+	data, err := c.doRequest(ctx, "POST", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -85,17 +86,17 @@ func (c *Client) UpdateAiModel(modelID int, body *AiModelUpdate) (*AiModel, erro
 
 // DeleteAiModel issues DELETE /ai-model/{modelId}. A 404 arrives as a
 // NotFoundError so the caller can treat an already-gone model as deleted.
-func (c *Client) DeleteAiModel(modelID int) error {
+func (c *Client) DeleteAiModel(ctx context.Context, modelID int) error {
 	path := fmt.Sprintf("/ai-model/%d", modelID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }
 
 // ListAiModels issues GET /ai-provider/{providerId}/models with the shared
 // page/pageSize/query parameters.
-func (c *Client) ListAiModels(providerID int, opts *ListOptions) ([]AiModel, *Pagination, error) {
+func (c *Client) ListAiModels(ctx context.Context, providerID int, opts *ListOptions) ([]AiModel, *Pagination, error) {
 	path := fmt.Sprintf("/ai-provider/%d/models%s", providerID, opts.query())
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, nil, err
 	}

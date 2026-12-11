@@ -117,7 +117,7 @@ func fixtureRequest(t *testing.T, client *http.Client, fullURL, method, bearer s
 		reader = bytes.NewReader(encoded)
 	}
 
-	req, err := http.NewRequest(method, fullURL, reader)
+	req, err := http.NewRequestWithContext(t.Context(), method, fullURL, reader)
 	if err != nil {
 		t.Fatalf("building %s %s request: %v", method, fullURL, err)
 	}
@@ -137,7 +137,7 @@ func fixtureRequest(t *testing.T, client *http.Client, fullURL, method, bearer s
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, fullURL, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -199,7 +199,7 @@ func fixtureSessionLogin(t *testing.T) *http.Client {
 
 	var lastStatus, lastBody string
 	for _, loginPath := range []string{"/auth/login", "/login"} {
-		req, err := http.NewRequest(http.MethodPost, fixtureSessionBaseURL(t)+loginPath, bytes.NewReader(encoded))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, fixtureSessionBaseURL(t)+loginPath, bytes.NewReader(encoded))
 		if err != nil {
 			t.Fatalf("building login request: %v", err)
 		}
@@ -212,7 +212,7 @@ func fixtureSessionLogin(t *testing.T) *http.Client {
 			t.Fatalf("POST %s: %v", loginPath, err)
 		}
 		raw, readErr := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if readErr != nil {
 			t.Fatalf("reading login response: %v", readErr)
 		}
@@ -445,8 +445,8 @@ func TestFixtureGrantAiActions(t *testing.T) {
 		if key.LastChars == lastChars {
 			keyID := key.APIKeyID
 			fixtureGrantAIActions(t, keyID, key.Name,
-				func(t *testing.T) []string { return fixtureListApiKeyActions(t, keyID) },
-				func(t *testing.T, ids []string) { fixtureSetApiKeyActions(t, keyID, ids) })
+				func(t *testing.T) []string { t.Helper(); return fixtureListApiKeyActions(t, keyID) },
+				func(t *testing.T, ids []string) { t.Helper(); fixtureSetApiKeyActions(t, keyID, ids) })
 			return
 		}
 	}
@@ -460,8 +460,8 @@ func TestFixtureGrantAiActions(t *testing.T) {
 		if key.LastChars == lastChars {
 			keyID := key.APIKeyID
 			fixtureGrantAIActions(t, keyID, key.Name,
-				func(t *testing.T) []string { return fixtureSessionListApiKeyActions(t, session, keyID) },
-				func(t *testing.T, ids []string) { fixtureSessionSetApiKeyActions(t, session, keyID, ids) })
+				func(t *testing.T) []string { t.Helper(); return fixtureSessionListApiKeyActions(t, session, keyID) },
+				func(t *testing.T, ids []string) { t.Helper(); fixtureSessionSetApiKeyActions(t, session, keyID, ids) })
 			return
 		}
 	}

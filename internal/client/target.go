@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 )
@@ -92,10 +93,10 @@ func readToTargetHeaders(input []byte, th *TargetHeaders) error {
 	return nil
 }
 
-func (c *Client) CreateTarget(resID int64, target *Target) (*Target, error) {
+func (c *Client) CreateTarget(ctx context.Context, resID int64, target *Target) (*Target, error) {
 	path := fmt.Sprintf("/resource/%d/target", resID)
 	// Add other optional fields if needed...
-	data, err := c.doRequest("PUT", path, target)
+	data, err := c.doRequest(ctx, "PUT", path, target)
 	if err != nil {
 		return nil, err
 	}
@@ -104,9 +105,9 @@ func (c *Client) CreateTarget(resID int64, target *Target) (*Target, error) {
 	return &out, err
 }
 
-func (c *Client) GetTarget(targetID int64) (*Target, error) {
+func (c *Client) GetTarget(ctx context.Context, targetID int64) (*Target, error) {
 	path := fmt.Sprintf("/target/%d", targetID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -115,9 +116,9 @@ func (c *Client) GetTarget(targetID int64) (*Target, error) {
 	return &out, err
 }
 
-func (c *Client) UpdateTarget(targetID int64, target *Target) (*Target, error) {
+func (c *Client) UpdateTarget(ctx context.Context, targetID int64, target *Target) (*Target, error) {
 	path := fmt.Sprintf("/target/%d", targetID)
-	data, err := c.doRequest("POST", path, target)
+	data, err := c.doRequest(ctx, "POST", path, target)
 	if err != nil {
 		return nil, err
 	}
@@ -126,8 +127,8 @@ func (c *Client) UpdateTarget(targetID int64, target *Target) (*Target, error) {
 	return &out, err
 }
 
-func (c *Client) DeleteTarget(targetID int64) error {
+func (c *Client) DeleteTarget(ctx context.Context, targetID int64) error {
 	path := fmt.Sprintf("/target/%d", targetID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }

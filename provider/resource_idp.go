@@ -109,11 +109,13 @@ func (r *idpResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 			},
 			"email_path": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The email path (nullable).",
+				Computed:            true,
+				MarkdownDescription: "The email path. When omitted, the value stored on the server is kept.",
 			},
 			"name_path": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The name path (nullable).",
+				Computed:            true,
+				MarkdownDescription: "The name path. When omitted, the value stored on the server is kept.",
 			},
 			"scopes": schema.StringAttribute{
 				Required:            true,
@@ -179,6 +181,16 @@ func (r *idpResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 
+	// An omitted Optional+Computed attribute plans as unknown, and an unknown
+	// string marshals as "" in the body. Settle to null so the keys are
+	// omitted; the next Read stores the server's values.
+	if data.EmailPath.IsUnknown() {
+		data.EmailPath = types.StringNull()
+	}
+	if data.NamePath.IsUnknown() {
+		data.NamePath = types.StringNull()
+	}
+
 	idp := &client.IdpPost{
 		Idp: client.Idp{
 			Name:          data.Name.ValueStringPointer(),
@@ -197,7 +209,7 @@ func (r *idpResource) Create(ctx context.Context, req resource.CreateRequest, re
 		},
 	}
 
-	created, err := r.client.CreateIdP(idp)
+	created, err := r.client.CreateIdP(ctx, idp)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating IdP", err.Error())
 		return
@@ -213,7 +225,7 @@ func (r *idpResource) Create(ctx context.Context, req resource.CreateRequest, re
 		},
 	}
 
-	_, err = r.client.UpdateIdP(*created.ID, idp)
+	_, err = r.client.UpdateIdP(ctx, *created.ID, idp)
 
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating Idp", err.Error())
@@ -229,7 +241,7 @@ func (r *idpResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 		return
 	}
 
-	idp, err := r.client.GetIdP(data.ID.ValueInt64())
+	idp, err := r.client.GetIdP(ctx, data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The IdP was deleted out-of-band, so drop it from state and let
@@ -281,6 +293,16 @@ func (r *idpResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		return
 	}
 
+	// Settle unknown Optional+Computed path attributes from the prior state,
+	// which is known: an omitted attribute then resends what the server
+	// already holds instead of the "" an unknown value would marshal as.
+	if data.EmailPath.IsUnknown() {
+		data.EmailPath = state.EmailPath
+	}
+	if data.NamePath.IsUnknown() {
+		data.NamePath = state.NamePath
+	}
+
 	idp := &client.IdpPost{
 		Idp: client.Idp{
 			Name:               data.Name.ValueStringPointer(),
@@ -301,7 +323,7 @@ func (r *idpResource) Update(ctx context.Context, req resource.UpdateRequest, re
 		},
 	}
 
-	_, err := r.client.UpdateIdP(state.ID.ValueInt64(), idp)
+	_, err := r.client.UpdateIdP(ctx, state.ID.ValueInt64(), idp)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating IdP", err.Error())
 		return
@@ -318,7 +340,7 @@ func (r *idpResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 		return
 	}
 
-	err := r.client.DeleteOIDCIdP(data.ID.ValueInt64())
+	err := r.client.DeleteOIDCIdP(ctx, data.ID.ValueInt64())
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The IdP is already gone, which is the desired end state.

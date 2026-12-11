@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strconv"
@@ -169,13 +170,13 @@ resource "pangolin_ai_model" "test" {
 
 // testAccDeleteAiModelOutOfBand issues the DELETE a non-Terraform actor would
 // issue for the AI model held in state: its own numeric id.
-func testAccDeleteAiModelOutOfBand(id string, attributes map[string]string) error {
+func testAccDeleteAiModelOutOfBand(ctx context.Context, id string, attributes map[string]string) error {
 	own, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
 		return fmt.Errorf("AI model id %q is not an integer", id)
 	}
 
-	return client.NewClient(testURL, testToken).DeleteAiModel(int(own))
+	return client.NewClient(testURL, testToken).DeleteAiModel(ctx, int(own))
 }
 
 // testAccAiModelDisappearsChecks asserts the model's attributes. The
@@ -244,7 +245,7 @@ func testAccCheckAiModelGone(id string, attributes map[string]string) error {
 	}
 
 	c := client.NewClient(testURL, testToken)
-	if _, err := c.GetAiModel(int(own)); err == nil {
+	if _, err := c.GetAiModel(context.Background(), int(own)); err == nil {
 		return fmt.Errorf("AI model %q still exists on the API", id)
 	} else if !client.IsNotFound(err) {
 		return err

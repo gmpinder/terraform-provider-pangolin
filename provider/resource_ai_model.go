@@ -162,7 +162,7 @@ func (r *aiModelResource) Create(ctx context.Context, req resource.CreateRequest
 		Enabled:  data.Enabled.ValueBoolPointer(),
 	}
 
-	created, err := r.client.CreateAiModel(int(data.ProviderID.ValueInt64()), body)
+	created, err := r.client.CreateAiModel(ctx, int(data.ProviderID.ValueInt64()), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating AI model", err.Error())
 		return
@@ -181,7 +181,7 @@ func (r *aiModelResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	model, err := r.client.GetAiModel(int(data.ID.ValueInt64()))
+	model, err := r.client.GetAiModel(ctx, int(data.ID.ValueInt64()))
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The AI model was deleted out-of-band, so drop it from state
@@ -242,7 +242,7 @@ func (r *aiModelResource) Update(ctx context.Context, req resource.UpdateRequest
 		body.Enabled = data.Enabled.ValueBoolPointer()
 	}
 
-	updated, err := r.client.UpdateAiModel(int(state.ID.ValueInt64()), body)
+	updated, err := r.client.UpdateAiModel(ctx, int(state.ID.ValueInt64()), body)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating AI model", err.Error())
 		return
@@ -262,7 +262,7 @@ func (r *aiModelResource) Delete(ctx context.Context, req resource.DeleteRequest
 		return
 	}
 
-	err := r.client.DeleteAiModel(int(data.ID.ValueInt64()))
+	err := r.client.DeleteAiModel(ctx, int(data.ID.ValueInt64()))
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The AI model is already gone, which is the desired end state.

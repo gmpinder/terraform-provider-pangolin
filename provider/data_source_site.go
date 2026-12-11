@@ -69,7 +69,7 @@ func (d *siteDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 		return
 	}
 
-	sites, err := d.client.ListSites(data.OrgID.ValueString())
+	sites, err := d.client.ListSites(ctx, data.OrgID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error listing sites", err.Error())
 		return

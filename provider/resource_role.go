@@ -96,7 +96,7 @@ func (r *roleResource) Create(ctx context.Context, req resource.CreateRequest, r
 		Description: data.Description.ValueString(),
 	}
 
-	created, err := r.client.CreateRole(data.OrgID.ValueString(), role)
+	created, err := r.client.CreateRole(ctx, data.OrgID.ValueString(), role)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating role", err.Error())
 		return
@@ -115,7 +115,7 @@ func (r *roleResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	role, err := r.client.GetRole(data.OrgID.ValueString(), int(data.ID.ValueInt64()))
+	role, err := r.client.GetRole(ctx, data.OrgID.ValueString(), int(data.ID.ValueInt64()))
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The role was deleted out-of-band, so drop it from state and let
@@ -163,7 +163,7 @@ func (r *roleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		Description: data.Description.ValueString(),
 	}
 
-	_, err := r.client.UpdateRole(data.OrgID.ValueString(), int(state.ID.ValueInt64()), role)
+	_, err := r.client.UpdateRole(ctx, data.OrgID.ValueString(), int(state.ID.ValueInt64()), role)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating role", err.Error())
 		return
@@ -181,7 +181,7 @@ func (r *roleResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 		return
 	}
 
-	err := r.client.DeleteRole(data.OrgID.ValueString(), int(data.ID.ValueInt64()))
+	err := r.client.DeleteRole(ctx, data.OrgID.ValueString(), int(data.ID.ValueInt64()))
 	if err != nil {
 		if client.IsNotFound(err) {
 			// The role is already gone, which is the desired end state.

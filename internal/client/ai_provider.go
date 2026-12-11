@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -95,9 +96,9 @@ type AiProviderUpdate struct {
 
 // CreateAiProvider issues PUT /org/{orgId}/ai-provider (201). The response
 // carries the plaintext apiKey.
-func (c *Client) CreateAiProvider(orgID string, body *AiProviderCreate) (*AiProvider, error) {
+func (c *Client) CreateAiProvider(ctx context.Context, orgID string, body *AiProviderCreate) (*AiProvider, error) {
 	path := fmt.Sprintf("/org/%s/ai-provider", orgID)
-	data, err := c.doRequest("PUT", path, body)
+	data, err := c.doRequest(ctx, "PUT", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -110,9 +111,9 @@ func (c *Client) CreateAiProvider(orgID string, body *AiProviderCreate) (*AiProv
 
 // GetAiProvider issues GET /ai-provider/{providerId}. The response carries the
 // plaintext apiKey; a missing provider yields a NotFoundError.
-func (c *Client) GetAiProvider(providerID int) (*AiProvider, error) {
+func (c *Client) GetAiProvider(ctx context.Context, providerID int) (*AiProvider, error) {
 	path := fmt.Sprintf("/ai-provider/%d", providerID)
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -126,9 +127,9 @@ func (c *Client) GetAiProvider(providerID int) (*AiProvider, error) {
 // GetAiProviderByNiceID issues GET /org/{orgId}/ai-provider/{niceId}. niceId
 // is unique per organization and the response has the same single-provider
 // shape as GetAiProvider, including the plaintext apiKey.
-func (c *Client) GetAiProviderByNiceID(orgID string, niceID string) (*AiProvider, error) {
+func (c *Client) GetAiProviderByNiceID(ctx context.Context, orgID string, niceID string) (*AiProvider, error) {
 	path := fmt.Sprintf("/org/%s/ai-provider/%s", orgID, url.PathEscape(niceID))
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -141,9 +142,9 @@ func (c *Client) GetAiProviderByNiceID(orgID string, niceID string) (*AiProvider
 
 // UpdateAiProvider issues POST /ai-provider/{providerId}. The response carries
 // the plaintext apiKey.
-func (c *Client) UpdateAiProvider(providerID int, body *AiProviderUpdate) (*AiProvider, error) {
+func (c *Client) UpdateAiProvider(ctx context.Context, providerID int, body *AiProviderUpdate) (*AiProvider, error) {
 	path := fmt.Sprintf("/ai-provider/%d", providerID)
-	data, err := c.doRequest("POST", path, body)
+	data, err := c.doRequest(ctx, "POST", path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -157,18 +158,18 @@ func (c *Client) UpdateAiProvider(providerID int, body *AiProviderUpdate) (*AiPr
 // DeleteAiProvider issues DELETE /ai-provider/{providerId}. The endpoint takes
 // no request body. A 404 arrives as a NotFoundError so the caller can treat an
 // already-gone provider as deleted.
-func (c *Client) DeleteAiProvider(providerID int) error {
+func (c *Client) DeleteAiProvider(ctx context.Context, providerID int) error {
 	path := fmt.Sprintf("/ai-provider/%d", providerID)
-	_, err := c.doRequest("DELETE", path, nil)
+	_, err := c.doRequest(ctx, "DELETE", path, nil)
 	return err
 }
 
 // ListAiProviders issues GET /org/{orgId}/ai-providers with the shared page/
 // pageSize/query parameters. apiKey is absent from list items; use
 // GetAiProvider for it.
-func (c *Client) ListAiProviders(orgID string, opts *ListOptions) ([]AiProvider, *Pagination, error) {
+func (c *Client) ListAiProviders(ctx context.Context, orgID string, opts *ListOptions) ([]AiProvider, *Pagination, error) {
 	path := fmt.Sprintf("/org/%s/ai-providers%s", orgID, opts.query())
-	data, err := c.doRequest("GET", path, nil)
+	data, err := c.doRequest(ctx, "GET", path, nil)
 	if err != nil {
 		return nil, nil, err
 	}
