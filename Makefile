@@ -7,6 +7,13 @@
 # so install one of the two. Override per run with: make TF_CLI=/path/to/cli
 TF_CLI ?= $(shell command -v tofu 2>/dev/null || command -v terraform 2>/dev/null)
 
+# Acceptance-test provider namespace: OpenTofu rejects the legacy "-" namespace
+# that terraform-plugin-testing registers by default, failing every test at
+# init; hashicorp is harmless on the Terraform path. Exported so the test
+# recipes inherit it; a shell export still takes precedence.
+TF_ACC_PROVIDER_NAMESPACE ?= hashicorp
+export TF_ACC_PROVIDER_NAMESPACE
+
 # Extra args for the linter, e.g. make lint LINT_ARGS="--fix"
 LINT_ARGS ?=
 
