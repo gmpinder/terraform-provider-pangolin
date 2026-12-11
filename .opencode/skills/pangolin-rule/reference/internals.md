@@ -7,7 +7,7 @@ All citations are workspace-relative `path:line`. Claims from pinned reference r
 - TypeName: `resp.TypeName = req.ProviderTypeName + "_rule"` at `provider/resource_rule.go:45`; provider TypeName `pangolin` at `provider/provider.go:33`.
 - Factory `NewRuleResource` at `provider/resource_rule.go:26`; markers `var _ resource.Resource = &ruleResource{}` (`:23`) and `var _ resource.ResourceWithImportState = &ruleResource{}` (`:24`); client struct `ruleResource` at `:30-32`.
 - Model `ruleResourceModel` at `:34-42`; fields at `:35-41`: `ID`/`ResourceID` (`Int64`), `Action`/`Match`/`Value` (`String`), `Priority` (`Int32`), `Enabled` (`Bool`).
-- Registered `NewRuleResource,` in `Resources()` at `provider/provider.go:93` (`Resources()` signature `:86`). `DataSources()` (`provider/provider.go:98`) registers only `NewRoleDataSource,` (`:100`) and `NewSiteDataSource,` (`:101`) — rules have no data source, matching `docs/data-sources/` which contains only `site.md` and `role.md`.
+- Registered `NewRuleResource,` in `Resources()` at `provider/provider.go:93` (`Resources()` signature `:86`). `DataSources()` (`provider/provider.go:102`) registers `NewRoleDataSource,` (`:104`), `NewSiteDataSource,` (`:105`), and `NewAiProviderDataSource,` (`:106`) — rules have no data source, matching `docs/data-sources/` which contains `site.md`, `role.md`, and `ai_provider.md`.
 - Schema description at `provider/resource_rule.go:50` now states the import dialect: "Manages a rule for a resource. Rules are imported with the identifier `resource_id/rule_id`: the parent `pangolin_resource` id, a slash, then the rule's own id." — it no longer cites a source-tree path (the earlier wording ended "…as shown in `examples/resources/pangolin_rule/import.sh`", a dead reference on the published Registry); it renders verbatim at `docs/resources/rule.md:6` (frontmatter) and `docs/resources/rule.md:11`; the schema is a flat attribute map, no nested attributes anywhere in the file.
 
 ## Attribute schema (`provider/resource_rule.go`)
@@ -32,30 +32,30 @@ Metadata `provider/resource_rule.go:45`, Schema `:48`, Configure `:104`, Create 
 
 | site | title | message |
 |---|---|---|
-| `provider/resource_rule.go:109` | `Unexpected Resource Configure Type` | `Expected *client.Client, got: %T` |
+| `provider/resource_rule.go:111` | `Unexpected Resource Configure Type` | `Expected *client.Client, got: %T` |
 | `:137` | `Error creating rule` | `err.Error()` |
 | `:177` | `Error reading rule` | `err.Error()` |
 | `:216` | `Error updating rule` | `err.Error()` |
 | `:238` | `Error deleting rule` | `err.Error()` — titles are now house-consistent (`Error … rule` across all four) |
 | `:249-:252` | `Unexpected Import Identifier` | `Expected import identifier with format: resource_id/rule_id. Got: %q` |
-| `:257-:260`, `:266-:269` | `Unexpected Import Identifier` | body is `err.Error()` (`:259`, `:268`) from `parseRuleImportPart`: `Expected resource_id to be a non-negative integer. Got: %q` / `Expected rule_id …` (format string at `:284`) |
-| `internal/client/rule.go:102` | — (thrown `NotFoundError`) | `failed to get rule %d on resource %d` |
-| `internal/client/client.go:89-:91` | — | HTTP 404 → `NotFoundError` (`Error()` renders `API error (404): %s` at `:47-:52`) |
-| `internal/client/client.go:93-:95` | — | `API error (%d): %s` for every other non-2xx |
-| `internal/client/client.go:102-:104` | — | `API failure: %s` for envelope-level failure |
+| `:257-:260`, `:266-:269` | `Unexpected Import Identifier` | body is `err.Error()` (`:259`, `:268`) from `parseRuleImportPart`: `Expected resource_id to be a non-negative integer. Got: %q` / `Expected rule_id …` (format string at `:289`, carrying a sanctioned `//nolint:staticcheck` `:283-:288`) |
+| `internal/client/rule.go:103` | — (thrown `NotFoundError`) | `failed to get rule %d on resource %d` |
+| `internal/client/client.go:204-:206` | — | HTTP 404 → `NotFoundError` (`Error()` renders `API error (404): %s` at `:50-:55`) |
+| `internal/client/client.go:208-:210` | — | `API error (%d): %s` for every other non-2xx |
+| `internal/client/client.go:217-:219` | — | `API failure: %s` for envelope-level failure |
 
 ## Create flow (`:118-:143`)
 
 - `:127` `rule := &client.Rule{` assigns only `Action`/`Match`/`Value`/`Priority`/`Enabled` (last at `:132` `Enabled: data.Enabled.ValueBool()`); `ID`/`ResourceID` stay nil so their `omitempty` pointers are absent from the body.
 - `:135` `createdRule, err := r.client.CreateRule(data.ResourceID.ValueInt64(), rule)`; failure adds `:137` then returns.
 - `:141` `data.ID = types.Int64PointerValue(createdRule.ID)`; `:142` `resp.State.Set`.
-- Exactly one API call — no second call, no conditional sub-calls, and **no `IsUnknown()` backfill anywhere in the file** (contrast `provider/resource_resource.go:435-:496`).
+- Exactly one API call — no second call, no conditional sub-calls, and **no `IsUnknown()` backfill anywhere in the file** (contrast `provider/resource_resource.go:755-:791`, `resourceSettleCreated`).
 
 ## Read flow (`:145-:194`)
 
 - `:153` `rule, err := r.client.GetRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())`; a `client.IsNotFound(err)` branch (`:155`) logs `tflog.Warn` "Rule %d of resource %d was deleted out-of-band, removing it from state" (`:165-:173`, message at `:168`, structured ids `rule_id`/`resource_id`) and calls `resp.State.RemoveResource(ctx)` (`:174`); other failures add `:177` `Error reading rule` (state kept).
 - `:181-:191` reassign **all seven** model fields from the response, including `data.ID` (`:181`) and `data.ResourceID = types.Int64PointerValue(rule.ResourceID)` (`:189`) — but the assignment is guarded by `if rule.ResourceID != nil` (`:188-:190`), so a list item carrying `resourceId: null` leaves the state value untouched instead of nulling it.
-- No conditional sub-fetches (contrast `pangolin_resource` guards at `:618`/`:633`). `:193` `resp.State.Set`.
+- No conditional sub-fetches (contrast `pangolin_resource` guards at `:971`/`:986`). `:193` `resp.State.Set`.
 
 ## Update flow (`:196-:222`)
 
@@ -68,51 +68,51 @@ Metadata `provider/resource_rule.go:45`, Schema `:48`, Configure `:104`, Create 
 
 - `:232` `err := r.client.DeleteRule(data.ResourceID.ValueInt64(), data.ID.ValueInt64())`; `:238` adds `Error deleting rule`.
 - `DeleteResponse` in this framework version exposes only `State`/`Identity`/`Private`/`Diagnostics` (`terraform-plugin-framework@v1.19.0` `resource/delete.go:38-59`) — there is no `Delete()` opt-out helper. The framework itself clears state only when the handler added no error: `terraform-plugin-framework@v1.19.0` `internal/fwserver/server_deleteresource.go:127-129` ("No provider defined Delete errors detected, ensuring State and Private are cleared" → `deleteResp.State.RemoveResource(ctx)`).
-- Consequence now exploited: HTTP 404 arrives as `NotFoundError` (`internal/client/client.go:89-:91`), `Delete` branches on `client.IsNotFound` (`:234`) and returns with no diagnostic (`:236`), so the framework clears state; the `GetRule` scan miss (`internal/client/rule.go:102`) shares the same signal.
+- Consequence now exploited: HTTP 404 arrives as `NotFoundError` (`internal/client/client.go:204-:206`), `Delete` branches on `client.IsNotFound` (`:234`) and returns with no diagnostic (`:236`), so the framework clears state; the `GetRule` scan miss (`internal/client/rule.go:103`) shares the same signal.
 
 ## ImportState (`:243-:276`)
 
-- `:246` `strings.Split(req.ID, "/")`; guard `:248` requires exactly two non-empty parts; error `:249-:252` title `Unexpected Import Identifier`, body `Expected import identifier with format: resource_id/rule_id. Got: %q` — mirrors role (`provider/resource_role.go:174-:184`).
-- Each half goes through `parseRuleImportPart` (`:256` for `resource_id`, `:265` for `rule_id`); the helper (`:278-:297`) scans for ASCII digits only (`:285-:289`) before `strconv.ParseInt` (`:291`), so `-5`, `+5`, `1e3` are rejected at import instead of seeding a negative id that Read would send to `GET /resource/-5/rules` (`internal/client/rule.go:53`). Failure adds `Unexpected Import Identifier` with the helper's message (`:257-:260`, `:266-:269`; format `Expected %s to be a non-negative integer. Got: %q` at `:284`) — it quotes the offending half, matching role (`provider/resource_role.go:184`).
+- `:246` `strings.Split(req.ID, "/")`; guard `:248` requires exactly two non-empty parts; error `:249-:252` title `Unexpected Import Identifier`, body `Expected import identifier with format: resource_id/rule_id. Got: %q` — mirrors role (`provider/resource_role.go:195-:218`).
+- Each half goes through `parseRuleImportPart` (`:256` for `resource_id`, `:265` for `rule_id`); the helper (`:278-:303`) scans for ASCII digits only (`:291-:295`) before `strconv.ParseInt` (`:297`), so `-5`, `+5`, `1e3` are rejected at import instead of seeding a negative id that Read would send to `GET /resource/-5/rules` (`internal/client/rule.go:54`). Failure adds `Unexpected Import Identifier` with the helper's message (`:257-:260`, `:266-:269`; format `Expected %s to be a non-negative integer. Got: %q` at `:289`) — it quotes the offending half, matching role (`provider/resource_role.go:211`).
 - Seeds **both** roots: `path.Root("resource_id")` (`:274`) and `path.Root("id")` (`:275`), so the first `Read` at `:153` calls `GetRule(resource_id, rule_id)` with real values.
 - **Hazard — the parent must be imported too**: an unimported `pangolin_resource` leaves `pangolin_resource.example.id` unknown, so the rule's `resource_id` mismatches state and `RequiresReplace()` (`:63`) destroys the just-imported rule. `examples/resources/pangolin_rule/import-by-string-id.tf:1-:12` imports the parent first (comment `:1-:3`), rendering at `docs/resources/rule.md:79-:109`; `import.sh` runs two commands, parent first (`docs/resources/rule.md:115-:116`).
-- **Tested**: `TestAccRule_Basic` step 3 (`provider/resource_rule_test.go:55-:65`) imports `pangolin_rule.test` with `ImportStateIdFunc: testAccRuleImportIdentifier("pangolin_rule.test")` (`:64`) and `ImportStateVerify: true` (`:63`).
+- **Tested**: `TestAccRule_Basic` step 3 (`provider/resource_rule_test.go:68-:78`) imports `pangolin_rule.test` with `ImportStateIdFunc: testAccRuleImportIdentifier("pangolin_rule.test")` (`:77`) and `ImportStateVerify: true` (`:76`).
 
 ## Wire keys and list wrapper (`internal/client/rule.go`)
 
-- `Rule` struct `:9-17` keys: `ruleId` (`ID *int64` `:10`), `resourceId` (`ResourceID *int64` `:11`), `action` (`Action string` `:12`), `match` `:13`, `value` `:14`, `priority` `:15`, `enabled` `:16`.
+- `Rule` struct `:10-18` keys: `ruleId` (`ID *int64` `:11`), `resourceId` (`ResourceID *int64` `:12`), `action` (`Action string` `:13`), `match` `:14`, `value` `:15`, `priority` `:16`, `enabled` `:17`.
 - Asymmetry: the five non-pointer fields carry **no** `omitempty`, so they always serialize (sending `""`/`0` for unset values); only the two `*int64` pointers are elided when nil.
-- `ListRules` (`:52-:89`) now pages explicitly: exported `const RULE_PAGE_SIZE = 100` at package scope (`:21`, so test packages can mirror it without drift), query `?limit=%d&offset=%d` (`:59`), GET `:60`, advancing the offset by the items actually returned (`seen += len(page.Rules)` `:85`) until a page comes back empty (`:77-:79`) — termination is **empty-page-only**, the short-page break is gone so a server-side clamp of `limit` below the requested page size cannot truncate; a duplicate-page guard (`:64-:69`) fails with `rules endpoint ignored the offset param` if a version ignores `offset`; it decodes an anonymous wrapper at `:70-:72` with `Rules []Rule \`json:"rules"\`` (`:71`), unmarshal `:73`, `return rules, nil` `:88`. The API's `pagination` object is still dropped but paging is now explicit.
-- `GetRule` (`:91`) emulates a singular GET: `ListRules` at `:92`, compare `if rule.ID != nil && *rule.ID == ruleID` `:98`, return `&rule` `:99`, else `:102` `&NotFoundError{Body: "failed to get rule %d on resource %d"}` — the scan miss shares the transport's not-found signal, and the nil guard means a list item omitting `ruleId` falls through to that miss instead of panicking.
-- No custom `MarshalJSON`/`UnmarshalJSON` here (contrast `internal/client/resource.go:55-87`); `UpdateRule` does decode its response into `out` (`:41`) even though the provider discards it at `:214`.
+- `ListRules` (`:53-:90`) pages explicitly: exported `const RULE_PAGE_SIZE = 100` at package scope (`:22`, so test packages can mirror it without drift), query `?limit=%d&offset=%d` (`:60`), GET `:61`, advancing the offset by the items actually returned (`seen += len(page.Rules)` `:86`) until a page comes back empty (`:78-:80`) — termination is **empty-page-only**, the short-page break is gone so a server-side clamp of `limit` below the requested page size cannot truncate; a duplicate-page guard (`:68-:70`) fails with `rules endpoint ignored the offset param` if a version ignores `offset`; it decodes an anonymous wrapper at `:71-:73` with `Rules []Rule \`json:"rules"\`` (`:72`), unmarshal `:74`, `return rules, nil` `:89`. The API's `pagination` object is still dropped but paging is explicit.
+- `GetRule` (`:92`) emulates a singular GET: `ListRules` at `:93`, compare `if rule.ID != nil && *rule.ID == ruleID` `:99`, return `&rule` `:100`, else `:103` `&NotFoundError{Body: "failed to get rule %d on resource %d"}` — the scan miss shares the transport's not-found signal, and the nil guard means a list item omitting `ruleId` falls through to that miss instead of panicking.
+- No custom `MarshalJSON`/`UnmarshalJSON` here (contrast `internal/client/resource.go:56-88`); `UpdateRule` does decode its response into `out` (`:42`) even though the provider discards it at `:214`.
 
 ## Endpoints vs spec
 
 | provider op | client | spec (openapi) |
 |---|---|---|
-| Create `:135` | `CreateRule` `:23`, `"/resource/%d/rule"` `:24`, PUT `:25` | `:4843-:4844` |
-| Read `:153` | `GetRule` `:91` → `ListRules` `:52`, `"/resource/{resourceId}/rules"` `:53`, GET `:60` | `:5262-:5263` |
-| Update `:214` | `UpdateRule` `:34`, `"/resource/%d/rule/%d"` `:35`, POST `:36` | path `:5000`, `post:` `:5049` |
-| Delete `:232` | `DeleteRule` `:105`, path `:106`, DELETE `:107` | `delete:` `:5001` |
+| Create `:135` | `CreateRule` `:24`, `"/resource/%d/rule"` `:25`, PUT `:26` | `:10656-:10657` |
+| Read `:153` | `GetRule` `:92` → `ListRules` `:53`, `"/resource/{resourceId}/rules"` `:54`, GET `:61` | `:11417-:11418` |
+| Update `:214` | `UpdateRule` `:35`, `"/resource/%d/rule/%d"` `:36`, POST `:37` | path `:10987`, `post:` `:11033` |
+| Delete `:232` | `DeleteRule` `:106`, path `:107`, DELETE `:108` | `delete:` `:10988` |
 
 - `/resource/{resourceId}/rule/{ruleId}` defines only `delete` and `post` — no GET, which is why `GetRule` lists-and-scans.
-- The list endpoint takes optional `limit` (query param `:5281`, default `'1000'` `:5279`) and `offset` (`:5287`, default `'0'` `:5285`); `ListRules` now sends both on every page (`internal/client/rule.go:59`, `RULE_PAGE_SIZE` 100 `:21`), advances the offset by the items returned, and stops only on an empty page, so `GetRule` sees every rule of the resource, not just the first 1000.
-- Grep for `/rule` in the spec yields exactly `:4843`, `:5000`, `:5262` (plus the policy path `:8774`): unlike whitelist/roles/users there are **no** `/add` or `/remove` rule endpoints, so Create/Update always replace whole objects.
-- `POST /resource-policy/{resourcePolicyId}/rules` (`openapi.yaml:8774`, `post:` `:8775`) takes a batch `{applyRules: boolean, rules: [...]}` body (`applyRules` `:8795`, `rules` `:8797`, per-item required `action, match, value, priority` `:8833-:8837`, top-level required `applyRules, rules` `:8839-:8841`) with no provider construct implementing it — policy-scoped rules are unreachable from Terraform.
+- The list endpoint takes optional `limit` (query param `:11436`, default `'1000'` `:11434`) and `offset` (`:11442`, default `'0'` `:11440`); `ListRules` sends both on every page (`internal/client/rule.go:60`, `RULE_PAGE_SIZE` 100 `:22`), advances the offset by the items returned, and stops only on an empty page, so `GetRule` sees every rule of the resource, not just the first 1000.
+- Grep for `/rule` in the spec yields exactly `:10656`, `:10987`, `:11417` (plus the policy path `:16965`): unlike whitelist/roles/users there are **no** `/add` or `/remove` rule endpoints, so Create/Update always replace whole objects.
+- `POST /resource-policy/{resourcePolicyId}/rules` (`openapi.yaml:16965`, `post:` `:16966`) takes a batch `{applyRules: boolean, rules: [...]}` body (`applyRules` `:16986`, `rules` `:16988`, per-item required `action, match, value, priority` `:17024-:17028`, top-level required `applyRules, rules` `:17030-:17032`) with no provider construct implementing it — policy-scoped rules are unreachable from Terraform. A deprecated `put:` twin follows at `:17060-:17064`.
 
 ## Body/enum drift (`tests/env/config/openapi.yaml`)
 
-- Create body `:4865-:4893`: `action` enum `ACCEPT/DROP/PASS` `:4867-:4869` (agrees with `:67`); `match` enum `CIDR/IP/PATH/COUNTRY/COUNTRY_IS_NOT/ASN/REGION/METHOD` `:4872-:4880`; `value` `minLength: 1` `:4883`; `priority` integer `:4885`; `enabled` boolean `:4887`; required `action, match, value, priority` `:4888-:4892`; `additionalProperties: false` `:4893`.
-- Update body `:5076-:5102`: `action` enum `:5078-:5081`; `match` enum `:5084-:5092` (same eight); `value` `minLength: 1` `:5095`; required is **only** `priority` (`:5101`).
-- The provider's `OneOf` at `provider/resource_rule.go:76` now accepts **all eight** categories, matching both bodies — the enum drift is closed.
-- Because bodies forbid extra properties, if `ID`/`ResourceID` were ever set before marshalling they would serialize as `ruleId`/`resourceId` (`internal/client/rule.go:10-:11`) and be rejected; today Create/Update leave both nil.
+- Create body `:10675-:10706`: `action` enum `ACCEPT/DROP/PASS` `:10679-:10682` (agrees with `:67`); `match` enum `CIDR/IP/PATH/COUNTRY/COUNTRY_IS_NOT/ASN/REGION/METHOD` `:10685-:10693`; `value` `minLength: 1` `:10696`; `priority` integer `:10697-:10698`; `enabled` boolean `:10699-:10700`; required `action, match, value, priority` `:10701-:10705`; `additionalProperties: false` `:10706`.
+- Update body `:11057-:11086`: `action` enum `:11062-:11065`; `match` enum `:11068-:11076` (same eight); `value` `minLength: 1` `:11079`; required is **only** `priority` (`:11084-:11085`).
+- The provider's `OneOf` at `provider/resource_rule.go:77` accepts **all eight** categories, matching both bodies — the enum drift is closed.
+- Because bodies forbid extra properties, if `ID`/`ResourceID` were ever set before marshalling they would serialize as `ruleId`/`resourceId` (`internal/client/rule.go:11-:12`) and be rejected; today Create/Update leave both nil.
 
 ## Upstream list-response behavior (pinned `pangolin@1.26.0`)
 
 - Per-rule item fields `ruleId, resourceId, action, match, value, priority, enabled` at `server/routers/resource/listResourceRules.ts:35-:41`.
 - Policy-scoped items set `resourceId` to null (`:54`), reached when the resource has `resourcePolicyId === null && defaultResourcePolicyId !== null` (`:170-:172`, branch at `:177`, query `:179`).
 - Items are returned sorted by ascending `priority` (`:199-:200`); response shape `{rules, pagination}` (`:66-:67`, `:204-:207`).
-- Provider consequence: Read's guard at `provider/resource_rule.go:188-:190` skips the assignment when `rule.ResourceID` is nil, so the state value survives the round-trip. Without the guard the next plan trips `RequiresReplace()` on `resource_id` and Terraform reports a non-empty refresh plan (`+ resource_id = 22 # forces replacement`). Import is now exercised end to end by `TestAccRule_Basic` step 3 (`provider/resource_rule_test.go:55-:65`).
+- Provider consequence: Read's guard at `provider/resource_rule.go:188-:190` skips the assignment when `rule.ResourceID` is nil, so the state value survives the round-trip. Without the guard the next plan trips `RequiresReplace()` on `resource_id` and Terraform reports a non-empty refresh plan (`+ resource_id = 22 # forces replacement`). Import is exercised end to end by `TestAccRule_Basic` step 3 (`provider/resource_rule_test.go:68-:78`).
 
 ## Upstream evaluation order (pinned `pangolin@1.26.0`)
 
@@ -122,18 +122,18 @@ Metadata `provider/resource_rule.go:45`, Schema `:48`, Configure `:104`, Create 
 
 - `getResourceRuleValueValidationError` (`server/lib/validators.ts:121-:154`) runs a per-category switch and returns the upstream's message verbatim: `CIDR` → `isValidCIDR` / "Invalid CIDR provided" (`:126-:127`), `IP` → `isValidIP` (`:128-:129`), `PATH` → `isValidUrlGlobPattern` (`:130-:133`), `REGION` → `isValidRegionId` / "Invalid region ID provided" (`:134-:135`), `COUNTRY`/`COUNTRY_IS_NOT` → a code in `COUNTRIES` (`:136-:140`), `METHOD` → `isValidHttpMethodList` (`:141-:144`), `ASN` → `/^AS\d+$/` or `ALL`/`AS0` (`:145-:151`).
 - `isValidRegionId` (`server/db/regions.ts:182-:195`) matches UN M49 ids against top-level regions and their `includes`; `021` = `regionNorthernAmerica` (`server/db/regions.ts:60-:62`), whose `countries` list covers `US` — so `value = "US"` with `match = "REGION"` is rejected, while `value = "021"` passes.
-- The provider has no equivalent validator: a bad value reaches the API and surfaces as `API error (400)` (`internal/client/client.go:65`) carrying the upstream message (observed envelope: `{"data":null,"success":false,"error":true,"message":"Invalid region ID provided","status":400,"stack":null}`).
+- The provider has no equivalent validator: a bad value reaches the API and surfaces as `API error (400)` (`internal/client/client.go:209`) carrying the upstream message (observed envelope: `{"data":null,"success":false,"error":true,"message":"Invalid region ID provided","status":400,"stack":null}`).
 - **Re-read this session**: the shapes above are now documented in user-facing prose — `provider/resource_rule.go:82` enumerates them and renders verbatim at `docs/resources/rule.md:63` — but the provider still runs no per-category validator, so the SPEC-DRIFT row in the ledger stays **confirmed** (do not flip it on the docs fix alone).
 
 ## Acceptance tests
 
-- `provider/resource_rule_test.go` has **three steps** in `TestAccRule_Basic` (`:12`): create (`:27-:40`) asserts `action`/`match`/`value`/`priority`/`enabled` (`:32-:36`) plus `resource_id`/`id` set (`:37-:38`); update (`:41-:55`) asserts `priority = 0`, `enabled = false`, `action = ACCEPT` (`:46-:48`) and re-checks `match`/`value` (`:52-:53`); import (`:56-:66`) uses `ImportStateVerify: true` (`:64`) and `ImportStateIdFunc: testAccRuleImportIdentifier("pangolin_rule.test")` (`:65`).
-- Two custom helpers, the first `TestCheckFunc`/`ImportStateIdFunc` pair in this repo: `testAccRuleIDUnchanged` (`:104`) now takes `(resourceName string, seen *string, recorded *bool)` and uses an explicit `!*recorded` first-observation flag (`:116`) rather than an empty-string sentinel, so a blank recorded id cannot re-arm the pin; call sites pass `&ruleID, &ruleIDRecorded` (`:31`, `:45`) with `var ruleIDRecorded bool` (`:19`) declared beside `var ruleID string` (`:18`). `testAccRuleImportIdentifier` (`:144`) builds `resource_id/rule_id` from state (`:161`), because the ids only exist at runtime.
+- `provider/resource_rule_test.go` has **three steps** in `TestAccRule_Basic` (`:16`): create (`:39-:52`) asserts `action`/`match`/`value`/`priority`/`enabled` (`:44-:48`) plus `resource_id`/`id` set (`:49-:50`); update (`:53-:67`) asserts `priority = 0`, `enabled = false`, `action = ACCEPT` (`:58-:60`) and re-checks `match`/`value` (`:64-:65`); import (`:68-:78`) uses `ImportStateVerify: true` (`:76`) and `ImportStateIdFunc: testAccRuleImportIdentifier("pangolin_rule.test")` (`:77`).
+- The create-time `id` pin is now `ruleID := statecheck.CompareValue(compare.ValuesSame())` (`:31`), added as a state check in both the create and the update step (`:43`, `:57`) — the old `testAccRuleIDUnchanged` helper is gone, and the pin is now a first-class `StateCheck` rather than a `TestCheckFunc` pair. `testAccRuleImportIdentifier` (`:119`) builds `resource_id/rule_id` from state (`:136`), because the ids only exist at runtime.
 - Harness shapes (`terraform-plugin-testing@v1.16.0`): `TestCheckFunc` is `func(*terraform.State) error` (`helper/resource/testing.go:296`), `ImportStateIdFunc` is `func(*terraform.State) (string, error)` (`:303`); the identifier precedence is `ImportStateIdFunc` (`helper/resource/testing_new_import_state.go:69`) → `ImportStateId` (`:83`) → `resource.Primary.ID` (`:94`). State traversal is `State.Modules []*ModuleState` (`terraform/state.go:110`) → `ModuleState.Resources map[string]*ResourceState` (`:964`) → `ResourceState.Primary *InstanceState` (`:1328`) with `ID` (`:1450`) and `Attributes map[string]string` (`:1455`) — there is **no** `State.Resources` field.
-- `TestAccRule_Region` (`:71`) is create-only: `action = "DROP"` (`:87`), `match = "REGION"` (`:88`), `value = "021"` (`:89`), `priority = 2` (`:90`), `id` set (`:91`).
-- Fixtures: parents use `mode = "http"` (`:179`, `:232`) + `apply_rules = true` (`:182`, `:235`) with subdomains `test-rules` (`:180`) and `test-rules-region` (`:233`), both `domain_id = "local"` (`:181`, `:234`), org `test-tf` via `testOrgID`.
-- Destroy is now covered: both `TestAccRule_Basic`/`TestAccRule_Region` set `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_rule", testAccCheckRuleGone)` (`provider/resource_rule_test.go:25`, `:81`), and `TestAccRule_Disappears` (`provider/resource_rule_disappears_test.go:44`) runs create → out-of-band delete during Check (`testAccDeleteOutOfBand` call `:61`) → `ExpectNonEmptyPlan` (`:63`) → recreate, with `CheckDestroy` at `:73`. Shared machinery: `testAccCheckGoneAfterDestroy` (`provider/test_utils_test.go:42`), `testAccDeleteOutOfBand` (`:65`); per-construct helpers `testAccDeleteRuleOutOfBand` (`resource_rule_disappears_test.go:16`), `testAccCheckRuleGone` (`:105`). Still uncovered: `TestAccRule_Region` is single-step and the `RequiresReplace` path (changing `resource_id`) is unexercised.
-- Shared fixtures (`provider/test_utils_test.go:14-:20`): org id `test-tf` (`testOrgID` `:15`), `testEmail` `admin@example.com`, `testPassword` `Passw0rd!`, API base `http://localhost:3003/v1` (`testURL` `:19`, comment `// Integration API port and prefix`).
+- `TestAccRule_Region` (`:83`) is create-only: `action = "DROP"` (`:103`), `match = "REGION"` (`:104`), `value = "021"` (`:105`), `priority = 2` (`:106`), `id` set (`:107`).
+- Fixtures: builders `testAccRuleConfigBasic` (`:144`), `testAccRuleConfigUpdated` (`:170`), `testAccRuleConfigRegion` (`:197`) randomize the parent identity via `testRandToken()`; parents use `mode = "http"` (`:154`, `:180`, `:207`) + `apply_rules = true` (`:157`, `:183`, `:210`) with subdomains `test-rules-%s` (`:155`, `:181`) and `test-rules-region-%s` (`:208`), all `domain_id = "local"` (`:156`, `:182`, `:209`), org `test-tf` via `testOrgID`.
+- Destroy is covered: both `TestAccRule_Basic`/`TestAccRule_Region` set `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_rule", testAccCheckRuleGone)` (`provider/resource_rule_test.go:37`, `:97`), and `TestAccRule_Disappears` (`provider/resource_rule_disappears_test.go:49`) runs create → out-of-band delete during the state checks (`testAccDeleteOutOfBandStateCheck` call `:69`) → `ExpectNonEmptyPlan` (`:71`) → recreate, with `CheckDestroy` at `:81`. Shared machinery: `testAccCheckGoneAfterDestroy` (`provider/test_utils_test.go:61`), `testAccDeleteOutOfBandStateCheck` (`:167`); per-construct helpers `testAccDeleteRuleOutOfBand` (`resource_rule_disappears_test.go:20`, ctx-taking `issueDelete` shape), `testAccCheckRuleGone` (`:113`, calls `GetRule(context.Background(), …)` `:125`). Still uncovered: `TestAccRule_Region` is single-step and the `RequiresReplace` path (changing `resource_id`) is unexercised.
+- Shared fixtures (`provider/test_utils_test.go:22-:28`): org id `test-tf` (`testOrgID` `:23`), `testToken` (`:24`), `testEmail` `admin@example.com` (`:25`), `testPassword` `Passw0rd!` (`:26`), API base `http://localhost:3003/v1` (`testURL` `:27`, comment `// Integration API port and prefix`); per-test fixture tokens via `testRandToken()` (`:52`).
 
 ## Docs vs code (`docs/resources/rule.md`)
 

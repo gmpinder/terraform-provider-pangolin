@@ -19,7 +19,7 @@ Manages an organization AI provider. Implemented in `provider/resource_ai_provid
 ## Key behaviors
 
 - `api_key` is settled only while unknown: Create/Import seed it, Read and Update never refill an already-settled value because the server echoes the stored plaintext key on create, single GET, and update. Removing `api_key` from config forgets it in state and leaves the stored key untouched (never rotates it to blank).
-- `upstream_url` is effectively required at create for every url-routing type — that is every type except `custom` with `routing_mode = "target"`; the server answers 400 `upstreamUrl is required for <type> providers`. It is format-checked (`z.url()`), not DNS-resolved, at create.
+- `upstream_url` is effectively required at create for every url-routing type — that is every type except `custom` with `routing_mode = "target"`; the server answers 400 `upstreamUrl is required for <type> providers`. It is format-checked (`z.url()`); the pinned 1.26.0 does not DNS-resolve it, but the newer live image does (see `provider-test-env`).
 - `custom` requires a capability set server-side (`At least one capability is required for custom providers`); an empty `capabilities` list set in config is rejected at plan time by `SizeAtLeast(1)` and can never be emptied later (the provider answers a local `Invalid AI Provider Capabilities` error rather than a guaranteed 400).
 - `headers = []` clears the stored list: Update sends `[]` via `client.ClearNullableList`, which the server applies as soon as the key is present.
 

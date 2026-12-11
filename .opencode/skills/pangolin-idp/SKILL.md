@@ -1,38 +1,37 @@
 ---
 name: pangolin-idp
-description: Terraform `resource "pangolin_idp"` — `provider/resource_idp.go`, the broken `IdpPost` struct, `Error updating Idp`, `redirect_url`, mapping defaults.
+description: Terraform `resource "pangolin_idp"` — `resource_idp.go`, the embedded `IdpPost` flat body, `email_path`/`name_path` settle guards, `Error updating Idp`, mapping defaults.
 metadata:
   provider-object: pangolin_idp (resource form)
 ---
 
 # pangolin_idp resource
 
-Manages a **global** OIDC identity provider: trade `client_id`/`client_secret` at `auth_url`/`token_url`, then map signed-in users with the JMES-style `identifier_path`/`email_path`/`name_path` and the two `default_*_mapping` strings. Implemented in `provider/resource_idp.go`, registered in `Resources()` at `provider/provider.go:94`. No IDP data source — `DataSources()` (`provider/provider.go:98`) registers only role and site.
+Manages a **global** OIDC identity provider: trade `client_id`/`client_secret` at `auth_url`/`token_url`, then map users with the JMES-style paths and the two `default_*_mapping` strings. Implemented in `provider/resource_idp.go`, registered at `provider/provider.go:94`. No IDP data source — `DataSources()` (`provider/provider.go:102`) is role/site/ai-provider only.
 
 ## Attributes
 
-- Required, each `LengthAtLeast(1)`: `name`, `client_id`, `client_secret` (`Sensitive: true` `:82`), `auth_url`, `token_url`, `identifier_path`, `scopes` (one space-separated string).
-- Optional, **no validator**: `email_path`, `name_path` (described "nullable", `:111`, `:115`).
-- Optional+Computed, defaulted: `auto_provision` (`false` `:127`), `variant` (`"oidc"`, `OneOf("oidc","google","azure")` `:136`), `default_role_mapping` (`"'Member'"` `:142`), `default_org_mapping` (`"'{{orgId}}'"` `:148`) — the quotes are part of the value, as the server seeds them.
+- Required, each `LengthAtLeast(1)`: `name`, `client_id`, `client_secret` (`Sensitive: true` `:83`), `auth_url`, `token_url`, `identifier_path`, `scopes` (space-separated string).
+- Optional+Computed, **no Default**: `email_path` (`:110-114`), `name_path` (`:115-119`) — "When omitted, the value stored on the server is kept." Create settles an unknown to null (`:187-192`); Update settles it from prior state (`:299-304`), so the keys are omitted instead of marshalling as `""`.
+- Optional+Computed, defaulted: `auto_provision` (`false` `:130`), `variant` (`"oidc"`, `OneOf("oidc","google","azure")` `:139`), `default_role_mapping` (`"'Member'"` `:145`), `default_org_mapping` (`"'{{orgId}}'"` `:151`) — the quotes are part of the value, as the server seeds them.
 - Computed-only: `id` (Int64, wire key `idpId`), `redirect_url` (server-generated, never re-read).
 
 ## Operations and endpoints
 
-- Create is **two calls**: `PUT /idp/oidc` (`internal/client/idp.go:42-:43`) sends everything except the mappings, then `POST /idp/{id}/oidc` (`:215`) applies only `defaultRoleMapping`/`defaultOrgMapping` — the create body has no such fields (`openapi.yaml:7513-:7548`).
-- Read: `GET /idp/{id}` (`:231`) decodes the **nested** `{idp, idpOidcConfig}` (`internal/client/idp.go:36-:37`), reassigns 14 of 15 fields (`:237-:250`, `redirect_url` untouched), and **panics** on a row with no `idpOidcConfig`.
-- Update: `POST /idp/{id}/oidc` (`:283`), response discarded. Delete: `DELETE /idp/{id}` (`:300`).
-- Import identifier: bare integer (`strconv.ParseInt` `:308`), seeding only `id` (`:316`).
-- One acceptance test, `TestAccIDPOidc_Basic` (`provider/resource_idp_test.go:11`): create, then update `name`/`scopes`; it asserts no computed field.
+- Create is **two calls**: `PUT /idp/oidc` (`internal/client/idp.go:42-44`) sends everything except the mappings; `POST /idp/{id}/oidc` (`:66-68`) then applies only `defaultRoleMapping`/`defaultOrgMapping` (the create body has no such fields, `openapi.yaml:28944-29006`). `IdpPost` (`internal/client/idp.go:31-34`) **embeds** `Idp`/`IdpOidcConfig`; Go JSON-promotes them into the flat body both endpoints demand (`additionalProperties: false`, `openapi.yaml:29006`, `:29120`). Suite green, 2026-12-11.
+- Read: `GET /idp/{id}` (`:54-56`) decodes the **nested** `{idp, idpOidcConfig}` (`IdpGet` `:36-39`), reassigns 14 of 15 fields (`provider/resource_idp.go:270-283`, `redirect_url` untouched), and dereferences `idp.IdpOidcConfig` unguarded.
+- Update: `POST /idp/{id}/oidc` (`:66-68`), response discarded. Delete: `DELETE /idp/{id}` (`:78-80`). Import: bare integer (`:355`), seeds only `id` (`:363`).
+- Acceptance tests: `TestAccIDPOidc_Basic` (`provider/resource_idp_test.go:17`) and `TestAccIDPOidc_Disappears` (`:118`, out-of-band delete → recreate, `CheckDestroy` `:153`).
 
 ## Pitfalls
 
-- **The construct does not build.** `IdpPost` (`internal/client/idp.go:30-:33`) declares its two members as bare names — no type, no `json:` key — while Create/Update write `Idp:`/`IdpOidcConfig:` designators (`:181-:197`, `:263-:281`), so `go build`, `make docs` and `make test-acc` all fail. Restoring it as a mirror of `IdpGet` (`:36-:37`) is only half the fix: both request bodies are **flat** and forbid extra properties (`openapi.yaml:7557`, `:7643`), so nested wrapper keys 400.
-- **Create is not atomic**: the mapping POST adds `"Error updating Idp"` (`:218`) and never `return`s, so an IdP left on server defaults is written to state anyway (`:221`) and the next `Read` reports nothing.
-- **`redirect_url` is a create-time snapshot**: assigned only from the create response (`:206`) and absent from the Read assignments (`:237-:250`) — upstream never returns it on `GET /idp/{id}`, so an imported IdP reads it unset.
-- **404 tolerance now present**: `Read` removes state with a `tflog.Warn` ("IdP %d was deleted out-of-band, removing it from state" with structured ids, `provider/resource_idp.go:234-:251`) and `Delete` returns quietly on not-found (`:323`); `Update` still fails on a 404 (`API error (404): IdP not found`).
-- **Optional paths never clear**: `email_path`/`name_path` ship as nil `omitempty` pointers (`internal/client/idp.go:24-:25`) and the update skips keys the body omitted, so deleting one from config leaves it server-side — the next Read restores it and the diff never converges.
-- **Nothing consumes an IDP id**: `sso` on `pangolin_resource` (`provider/resource_resource.go:222`) gates `roles`/`users` but stores no IdP id, and `default_role_mapping` matches roles by name rather than `pangolin_role.id`. The `skipToIdpId` and org-policy endpoints have no client function — IDP is manage-only today.
-- **`tags` and `sessionRevalidation` are invisible**: neither has an attribute, and `sessionRevalidation` is absent from this repo's captured spec, so out-of-band values never show as drift.
+- **Create is not atomic**: the mapping POST adds `"Error updating Idp"` (`:231`) and never `return`s, so an IdP left on server defaults is written to state anyway (`:234`).
+- **Read null-derefs a non-OIDC row**: `idp.IdpOidcConfig.*` is dereferenced unguarded (`:272-281`) while the spec allows `idpOidcConfig: null` (`openapi.yaml:29301`).
+- **`redirect_url` is a create-time snapshot**: assigned from the create response (`:219`), never reassigned by Read (`:270-283`) — upstream never returns it, so an imported IdP reads it unset.
+- **The `email_path`/`name_path` wire shape is strict, and deletion cannot clear**: write bodies forbid explicit null (`openapi.yaml:28972-28975` + `:29006`, `:29072-29075` + `:29120`); GET returns them as required, nullable keys (`:29333-29340`); observed live (not in the spec): storage seeds `"email"`/`"name"` when they are omitted. Deleting an attribute makes Update resend the prior state (`:299-304`) — the plan converges, but the value stays server-side; explicit `""` semantics are unverified. Details in `reference/internals.md`.
+- **404 tolerance present**: `Read` removes state with a `tflog.Warn` ("…deleted out-of-band, removing it from state", `:246-264`), `Delete` returns quietly (`:345-348`); `Update` still fails on a 404 (`API error (404): IdP not found`).
+- **Nothing consumes an IDP id**: `sso` on `pangolin_resource` (`provider/resource_resource.go:513`) gates `roles`/`users` but stores no IdP id; `skipToIdpId` and the org-policy endpoints have no client function — IDP is manage-only today.
+- **`tags` and `sessionRevalidation` have no attribute**, though both are now in the captured spec (`openapi.yaml:28993-28996`, `:29255-29269`).
 
 ## References
 

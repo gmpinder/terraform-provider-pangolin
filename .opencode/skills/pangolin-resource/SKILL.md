@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_resource resource
 
-Manages a Pangolin org resource. One required `mode` StringAttribute (`OneOf("http","ssh","rdp","vnc","tcp","udp","inference")`, `RequiresReplace`) replaces the old `http`/`protocol` pair: HTTP-family modes (`http`,`ssh`,`rdp`,`vnc`,`inference`) take the ingress fields (`domain_id`, `subdomain`); the raw proxy modes (`tcp`,`udp`) take `proxy_port`. Implemented in `provider/resource_resource.go`, registered in `Resources()` at `provider/provider.go:92`.
+Manages a Pangolin org resource. One required `mode` StringAttribute (`OneOf("http","ssh","rdp","vnc","tcp","udp","inference")`, `RequiresReplace`) replaces the old `http`/`protocol` pair: HTTP-family modes take the ingress fields (`domain_id`, `subdomain`); the raw proxy modes (`tcp`,`udp`) take `proxy_port`. Implemented in `provider/resource_resource.go`, registered at `provider/provider.go:92`.
 
 ## Attributes
 
@@ -17,25 +17,23 @@ Manages a Pangolin org resource. One required `mode` StringAttribute (`OneOf("ht
 
 ## The two-mode split
 
-The current schema is `Version: 1` (`provider/resource_resource.go:397-659`); it declares `proxyExpressions` (`:75-79`) and `httpExpressions` (the 13 HTTP-side fields, `:80-94`) and members conflict across groups. `subdomain` and `proxy_port` now carry **real** `ConflictsWith()` arguments (`proxyExpressions...` at `:462`, `httpExpressions...` at `:631`) — the old empty calls are gone. A package-level `resourceSchemaV0` (`Version: 0`, `:100-367`) keeps the legacy `http`/`protocol` pair so old state upgrades.
-
-`checkConflicts` (`:844-876`, run in Create `:681` and Update `:975`) does the real gating, branching on `rawMode()` (`:840-842`, true for `tcp`/`udp`) against the **planned** `mode`. Gates: non-raw mode ⇒ `domain_id`; raw mode ⇒ `proxy_port`; raw mode ⇒ no `email_whitelist_enabled`/`roles`/`users`; non-empty `email_whitelist` ⇒ `email_whitelist_enabled`; non-empty `roles`/`users` ⇒ `sso`. Schema `AlsoRequires` (`:577`, `:603`, `:618`, `:527-529`) only enforces one direction.
+The schema is `Version: 1` (`provider/resource_resource.go:398-660`) with a package-level `resourceSchemaV0` (`Version: 0`, `:101-368`) keeping the legacy `http`/`protocol` pair for state upgrades. `checkConflicts` (`:883-915`, run in Create `:682` and Update `:1034`) does the real gating, branching on `rawMode()` (`:879-881`, true for `tcp`/`udp`) against the **planned** `mode`: non-raw ⇒ `domain_id` required; raw ⇒ `proxy_port` required and no `email_whitelist_enabled`/`roles`/`users`; non-empty `email_whitelist` ⇒ `email_whitelist_enabled`; non-empty `roles`/`users` ⇒ `sso`. Schema `AlsoRequires` (`:578`, `:604`, `:619`, `:528-530`) only enforces one direction; `subdomain`/`proxy_port` carry real `ConflictsWith()` arguments (`:463`, `:632`), and the `proxyExpressions`/`httpExpressions` groups live in `reference/internals.md`.
 
 ## Operations and endpoints
 
-- Create is **two calls**: `PUT /org/{org}/resource` carries `name`/`mode` plus `domain_id`/`subdomain`/`sticky_session`/`post_auth_path` (non-raw mode) or `proxy_port` (raw mode) (`:703-715`); `POST /resource/{id}` (`:777`) adds the rest, and "Error adding extra properties to resource during creation" (`:780`) does not abort creation.
-- Read: `GET /resource/{id}`, plus `/resource/{id}/whitelist`, `/users` and `/roles` only under `email_whitelist_enabled` (`:912`) and `sso` (`:927`).
-- Update: `POST /resource/{id}` (`:1022`, response discarded) plus `POST` whitelist, `/roles`, `/users` (`:1035`, `:1050`, `:1063`). Delete: `DELETE /resource/{id}` (`:1082`).
-- Import identifier: a bare integer id, no `org_id/` prefix (`:1090`); it seeds only `id` (`:1099`), so the follow-up `Read` must satisfy the required attributes.
+- Create is **two calls**: `PUT /org/{org}/resource` carries `name`/`mode` (`:691-692`) plus the non-raw ingress fields (`:696-699`) or `proxy_port` (`:701`); the follow-up body is built by `resourcePostCreateUpdate` (`:796-815`), issued at `:714`, and "Error adding extra properties to resource during creation" (`:717`) does not abort creation. The lint pass split Create into helpers at `:733-875`: `resourceHeaders`, `resourceSettleCreated` (settles unknown Optional+Computed attrs from the create response), `resourceApplyPostCreateUpdate`, `createEmailWhitelist`, `createSSOAccess` — details in `reference/internals.md`.
+- Read: `GET /resource/{id}`; the whitelist/users/roles sub-fetches are gated on `email_whitelist_enabled` (`:971`) and `sso` (`:986`).
+- Update: `POST /resource/{id}` (`:1081`, response discarded) plus `POST` whitelist, `/roles`, `/users` (`:1094`, `:1109`, `:1122`). Delete: `DELETE /resource/{id}` (`:1141`).
+- Import identifier: a bare integer id, no `org_id/` prefix (`:1153`); it seeds only `id` (`:1162`), so the follow-up `Read` must satisfy the required attributes.
 
 ## Pitfalls
 
-- **Gated reads leave stale state**: `Read` skips the whitelist/users/roles fetches when `email_whitelist_enabled`/`sso` are false (`:912`, `:927`) — flip a flag and the old value stays in state.
-- **`roles` loses id 1**: `GetResourceRoles` filters out `ADMIN_ID = 1` (`internal/client/resource.go:49`, `:221`), so a config that names the admin role never converges.
-- **Update never clears**: it sends `name`/`nice_id`/`enabled` plus its mode's fields (`:997-1020`); every other wire key is a nil pointer `omitempty` drops, so an attribute you delete from config stays server-side and the next `Read` restores it.
-- **404 tolerance now present**: `Read` removes state and logs `tflog.Warn` ("Resource %d was deleted out-of-band, removing it from state" with structured ids, `provider/resource_resource.go:888-:905`); `Delete` returns quietly on not-found (`:1105`). HTTP 404 arrives as `NotFoundError` from `internal/client/client.go` and is tested by `client.IsNotFound`.
-- **Create is not atomic**: failures after the first call add diagnostics but never `return` (`:780`–`:830`), and the roles/users sub-calls (`:814`, `:826`) run even when list conversion failed — Update guards the same calls. A half-built resource lands in state with the create call's `id`.
-- **No nil-pointer crash on the response**: Create/Update branch on `rawMode()` of the **planned** `mode` (`:708`, `:763`, `:1003`), never on a response member, so the old `if *created.Http {` deref is gone.
+- **Gated reads leave stale state**: `Read` skips the whitelist/users/roles fetches when `email_whitelist_enabled`/`sso` are false (`:971`, `:986`) — flip a flag and the old value stays in state.
+- **`roles` loses id 1**: `GetResourceRoles` filters out `ADMIN_ID = 1` (`internal/client/resource.go:50`, `:222`), so a config that names the admin role never converges.
+- **Update never clears**: it sends `name`/`nice_id`/`enabled` plus its mode's fields (`:1056-1079`); every other wire key is a nil pointer `omitempty` drops, so an attribute you delete from config stays server-side and the next `Read` restores it.
+- **404 tolerance**: `Read` removes state with a `tflog.Warn` ("…deleted out-of-band, removing it from state", `provider/resource_resource.go:926-:944`); `Delete` returns quietly (`:1143`); 404 arrives as `NotFoundError` (`internal/client/client.go`), tested by `client.IsNotFound`.
+- **Create is not atomic**: failures after the first call add diagnostics but never `return` (`:717`, plus the helper errors `:845`, `:863`, `:873`), and the roles/users sub-calls (`:861`, `:871`) run even when list conversion failed — Update guards the same calls. A half-built resource lands in state with the create call's `id`.
+- **No nil-pointer crash**: Create/Update branch on `rawMode()` of the **planned** `mode` (`:695`, `:801`, `:1062`), never a response member.
 
 ## References
 

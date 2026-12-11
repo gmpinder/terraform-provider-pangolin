@@ -11,9 +11,9 @@ One row per defect, each naming an action. `reference/defects.md` carries the ev
 
 ## Work the ledger in this order
 
-1. **SEMANTIC (reclassified from BLOCKS-BUILD)** — restore `IdpPost` (`internal/client/idp.go:30-:33`) as a **flat** request type: bare members carry no `json:` key, so Create/Update marshal an empty body, and both bodies forbid extra properties; the package **compiles**, so this is semantic, not a build break. Adjudication in `reference/defects.md` §IDP; treat as still open.
-2. **CRASHES** — `pangolin_idp` Read dereferences a null `IdpOidcConfig` (`provider/resource_idp.go:239-:246`); the `pangolin_rule` `GetRule` nil-deref is FIXED (`internal/client/rule.go:98`).
-3. **FAILS-RUN** — the systemic 404 hole is **FIXED**: `doRequest` answers `NotFoundError` (`internal/client/client.go:89-:91`) and `IsNotFound` (`:55-:58`) is the typed signal every resource branches on.
+1. **SEMANTIC — `IdpPost`**: **FIXED** — `IdpPost` (`internal/client/idp.go:31-:34`) now **embeds** the named `Idp`/`IdpOidcConfig` types; Go's JSON promotion builds the flat body both write endpoints demand (`additionalProperties: false`), and the live server accepts it — suite green, 2026-12-11. Adjudication in `reference/defects.md` §IDP.
+2. **CRASHES** — `pangolin_idp` Read dereferences a null `IdpOidcConfig` (`provider/resource_idp.go:272-:281`); the `pangolin_rule` `GetRule` nil-deref is FIXED (`internal/client/rule.go:99`).
+3. **FAILS-RUN** — the systemic 404 hole is **FIXED**: `doRequest` answers `NotFoundError` (`internal/client/client.go:204-206`) and `IsNotFound` (`:58-61`) is the typed signal every resource branches on.
 4. **SILENT-DRIFT** — plans that never converge: dropped `omitempty` fields, discarded Update responses, keep-known rebuild mappers (`headers`, `resource_ids` — §AI provider, §Virtual API key).
 5. **SPEC-DRIFT** — unmodeled knobs (`responseHeaders`, `tags`, `sessionRevalidation`, `skipToIdpId`, the granular add/remove endpoints) and the unwired `ListAiProviders`/`ListAiModels`/`ListAiBudgets`/`ListVirtualApiKeys` clients.
 6. **DOCS-GAP / TEST-GAP** — generated docs drop every default, validator, and plan modifier; only the role and site data sources still lack a test file.
@@ -25,7 +25,7 @@ One row per defect, each naming an action. `reference/defects.md` carries the ev
 | `pangolin_resource` | model `responseHeaders`; add an `UpgradeState` test — `ConflictsWith()` args FIXED | §Resource |
 | `pangolin_target` | rebuild writes `Enabled` from the wrong row — health-check flag lost | §Target |
 | `pangolin_rule` | batch policy endpoint; per-category `value` validation — paging, nil-deref, import, destroy, and prose all FIXED | §Rule |
-| `pangolin_idp` | restore `IdpPost` as a **flat** request type | §IDP |
+| `pangolin_idp` | Read null-derefs a row with no `idpOidcConfig`; Create is not atomic — `IdpPost` and the optional-path churn are FIXED | §IDP |
 | `pangolin_role` | delete replacement resolved per-org — FIXED | §Role |
 | `pangolin_role` (data source) | resolve the `pangolin_role` TypeName collision experimentally | §Role data source |
 | `pangolin_site` | `nice_id` regex is `"^[a-z0-9-]$"` — missing `+`, multi-char ids fail | §Site |
