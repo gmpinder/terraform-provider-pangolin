@@ -38,7 +38,6 @@ tests/fixtures/*.sqlite.debug
 !tests/fixtures/db.sqlite.gold
 !tests/env/.env
 .env
-prompt.md
 
 # IDEs
 .idea/

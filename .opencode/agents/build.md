@@ -32,6 +32,12 @@ permissions:
   - action: shell
     resource: "git stash*"
     effect: allow
+  - action: shell
+    resource: "git rebase*"
+    effect: allow
+  - action: shell
+    resource: "git merge*"
+    effect: ask
   - action: subagent
     resource: "*"
     effect: deny
