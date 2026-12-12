@@ -267,6 +267,36 @@ func (r *idpResource) Read(ctx context.Context, req resource.ReadRequest, resp *
 		return
 	}
 
+	// Guard the nullable sub-objects before dereferencing them. A row whose
+	// idpOidcConfig is null is not an OIDC identity provider — the only kind
+	// this resource manages — so fail with a clear diagnostic rather than
+	// panicking or keeping silently stale OIDC values in state. The idp key
+	// is required by the spec, but the client models it as a pointer too, so
+	// a nil there means a malformed response and gets the same treatment.
+	if idp.Idp == nil {
+		resp.Diagnostics.AddError(
+			"Error reading IdP",
+			fmt.Sprintf(
+				"IdP %d: the API response is missing the required \"idp\" object",
+				data.ID.ValueInt64(),
+			),
+		)
+		return
+	}
+	if idp.IdpOidcConfig == nil {
+		resp.Diagnostics.AddError(
+			"Error reading IdP",
+			fmt.Sprintf(
+				"IdP %d has a null \"idpOidcConfig\" in the API response, so it is not an OIDC identity provider, "+
+					"which is the only kind this resource manages. This usually means the resource was imported "+
+					"against a non-OIDC IdP, which this resource cannot manage; to stop managing it, remove it "+
+					"from state with `terraform state rm <address>`.",
+				data.ID.ValueInt64(),
+			),
+		)
+		return
+	}
+
 	data.ID = types.Int64PointerValue(idp.Idp.ID)
 	data.Name = types.StringPointerValue(idp.Idp.Name)
 	data.ClientID = types.StringPointerValue(idp.IdpOidcConfig.ClientID)
