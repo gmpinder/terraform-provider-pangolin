@@ -1,8 +1,20 @@
-// This file is a fixture maintenance utility, not an acceptance test, so it
-// carries no TF_ACC gate. It is gated instead on PANGOLIN_FIXTURE_GRANT=1:
-// the AI grant is already baked into the gold fixture
-// (tests/fixtures/db.sqlite.gold), so the utility skips by default and only
-// re-applies the grant when an operator opts in.
+// This file maintains the AI gateway grant on the fixture Integration API
+// key and asserts that the grant is present. It serves two roles:
+//
+//   - TestFixtureKeyHasAiActions is the always-run invariant. Gated on TF_ACC
+//     exactly like the rest of the acceptance suite, it reads the fixture
+//     key's granted actions and fails when any of the fixtureAiActionIDs is
+//     missing. A gold fixture re-seeded without the grant then fails the
+//     suite here, in seconds, with the repair recipe below instead of
+//     leaving the downstream AI tests to answer a wall of 403 "Key does not
+//     have permission perform this action" (13 of them on 2026-12-10). It
+//     only ever reads the fixture key; it never mutates the stack.
+//
+//   - TestFixtureGrantAiActions is the opt-in repair utility. Gated on
+//     PANGOLIN_FIXTURE_GRANT=1, it re-applies the grant when the invariant
+//     test fails (or when an operator chooses to) and proves the grant took
+//     effect with a probe AI provider. It mutates the running stack, so it
+//     never runs unbidden.
 //
 // Context: the gold fixture database predated the AI gateway, so the
 // Integration API key the acceptance fixtures authenticate with had no AI
@@ -12,13 +24,13 @@
 //
 //	403 "Key does not have permission perform this action"
 //
-// and it did not exempt root keys. Run
+// and it did not exempt root keys. To repair a stack whose gold fixture lost
+// the grant, run against the running test stack (make test-env-up)
 //
 //	make test-acc-one TEST=TestFixtureGrantAiActions PANGOLIN_FIXTURE_GRANT=1
 //
-// (command-line make variables reach the recipe environment) to grant the AI
-// actions to the fixture key against the running test stack (make
-// test-env-up), then persist the grant into the gold fixture with
+// (command-line make variables reach the recipe environment), then persist
+// the repaired state into the gold fixture with
 //
 //	make test-save-gold
 //
@@ -27,12 +39,12 @@
 // provider it creates to prove the grant took effect.
 //
 // If the fixture key is a root key (the gold fixture's testToken is one), the
-// Integration API org listing hides it, so the test falls back to the
-// dashboard session API: it logs in as the fixture admin over the session
-// cookie and grants the actions through the root-key endpoints GET /api-keys,
-// GET /api-key/:apiKeyId/actions, and POST /api-key/:apiKeyId/actions
-// (upstream server/routers/external.ts:1393-1409). No UI interaction is
-// involved on either path.
+// Integration API org listing hides it, so both roles fall back to the
+// dashboard session API: they log in as the fixture admin over the session
+// cookie and read or grant the actions through the root-key endpoints GET
+// /api-keys, GET /api-key/:apiKeyId/actions, and POST /api-key/:apiKeyId/
+// actions (upstream server/routers/external.ts:1393-1409). No UI interaction
+// is involved on either path.
 package provider
 
 import (
@@ -344,6 +356,50 @@ func fixtureSessionSetApiKeyActions(t *testing.T, client *http.Client, apiKeyID 
 	fixtureSessionDo(t, client, http.MethodPost, fmt.Sprintf("/api-key/%s/actions", apiKeyID), body)
 }
 
+// fixtureFindApiKey locates the fixture Integration API key that testToken
+// authenticates with and returns its id, name, and the per-API list and set
+// calls for its granted actions, so both roles in this file share one lookup.
+// It prefers the Integration API org listing; when the key is a root key —
+// which that listing omits, as the gold fixture's testToken is — it falls
+// back to the dashboard session API's root-key endpoints after a cookie login
+// as testEmail. It fails the test when no listing carries the key.
+func fixtureFindApiKey(t *testing.T) (apiKeyID, keyName string, list func(*testing.T) []string, set func(*testing.T, []string)) {
+	t.Helper()
+
+	lastChars := testToken
+	if len(lastChars) > 4 {
+		lastChars = lastChars[len(lastChars)-4:]
+	}
+
+	// Preferred path: an org key visible via GET /org/{orgId}/api-keys. A
+	// future gold fixture may rotate the fixture key to an org key, in which
+	// case no session login is needed at all.
+	for _, key := range fixtureListApiKeys(t) {
+		if key.LastChars == lastChars {
+			id := key.APIKeyID
+			return id, key.Name,
+				func(t *testing.T) []string { t.Helper(); return fixtureListApiKeyActions(t, id) },
+				func(t *testing.T, ids []string) { t.Helper(); fixtureSetApiKeyActions(t, id, ids) }
+		}
+	}
+
+	// Fallback: testToken is a root key, which the Integration API org list
+	// omits, so log into the dashboard and reach the key through the session
+	// API's root-key endpoints instead of touching the UI.
+	t.Logf("no API key with lastChars %q is listed in org %q via the Integration API; trying the dashboard session API", lastChars, testOrgID)
+	session := fixtureSessionLogin(t)
+	for _, key := range fixtureSessionListApiKeys(t, session) {
+		if key.LastChars == lastChars {
+			id := key.APIKeyID
+			return id, key.Name,
+				func(t *testing.T) []string { t.Helper(); return fixtureSessionListApiKeyActions(t, session, id) },
+				func(t *testing.T, ids []string) { t.Helper(); fixtureSessionSetApiKeyActions(t, session, id, ids) }
+		}
+	}
+	t.Fatalf("no API key with lastChars %q was found via the Integration API org listing or the session API root-key listing", lastChars)
+	return "", "", nil, nil
+}
+
 // fixtureGrantAIActions unions the fixture key's current actions with the AI
 // gateway actions, POSTs the union, and proves the grant by creating (and
 // deleting) a probe AI provider through the Integration API. list and set
@@ -394,11 +450,15 @@ func fixtureProbeGrant(t *testing.T) {
 		} `json:"provider"`
 	}
 	// The server enforces upstreamUrl + capabilities for custom providers
-	// even though the OpenAPI create schema marks them optional.
+	// even though the OpenAPI create schema marks them optional, and the
+	// 1.28.x server DNS-resolves upstreamUrl at create, so the probe needs a
+	// resolvable URL: the former https://probe.invalid/v1 answered 400
+	// "Could not resolve probe.invalid" after the grant had already
+	// succeeded, failing the maintenance run post-grant.
 	body := map[string]any{
 		"name":        "fixture-grant-probe",
 		"type":        "custom",
-		"upstreamUrl": "https://probe.invalid/v1",
+		"upstreamUrl": "https://example.com/v1",
 		"capabilities": []string{
 			"openai_chat",
 		},
@@ -418,6 +478,42 @@ func fixtureProbeGrant(t *testing.T) {
 	t.Logf("grant verified: fixture key created probe AI provider %s via PUT /org/%s/ai-provider", probeID, testOrgID)
 }
 
+// TestFixtureKeyHasAiActions asserts the fixture Integration API key holds
+// every AI gateway action in fixtureAiActionIDs. It is the always-run
+// invariant behind the opt-in grant utility: gated on TF_ACC exactly like the
+// rest of the acceptance suite, it turns a bad gold re-seed into an immediate,
+// clearly messaged failure here instead of leaving the dependent AI tests to
+// fail with 403 "Key does not have permission perform this action" (13 of
+// them on 2026-12-10). Like the grant utility it looks the key up through the
+// Integration API org listing, falling back to the dashboard session API
+// when the key is a root key; it only ever reads the key and never mutates
+// the stack.
+func TestFixtureKeyHasAiActions(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	apiKeyID, _, list, _ := fixtureFindApiKey(t)
+	t.Logf("checking fixture API key %s for the %d AI gateway actions", apiKeyID, len(fixtureAiActionIDs))
+
+	granted := make(map[string]bool)
+	for _, id := range list(t) {
+		granted[id] = true
+	}
+
+	var missing []string
+	for _, id := range fixtureAiActionIDs {
+		if !granted[id] {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+
+	t.Fatalf("fixture API key %s is missing %d of %d AI gateway actions: %s. The gold fixture was re-seeded without the AI grant; re-apply it against the running test stack with `make test-acc-one TEST=TestFixtureGrantAiActions PANGOLIN_FIXTURE_GRANT=1`, then persist the grant with `make test-save-gold`", apiKeyID, len(missing), len(fixtureAiActionIDs), strings.Join(missing, ", "))
+}
+
 // TestFixtureGrantAiActions grants the AI gateway Integration API actions to
 // the fixture key and proves the grant took effect. See the file comment for
 // the make invocation. It is intentionally not gated on TF_ACC so it can be
@@ -425,45 +521,15 @@ func fixtureProbeGrant(t *testing.T) {
 // it skips unless PANGOLIN_FIXTURE_GRANT=1 because the grant is already baked
 // into tests/fixtures/db.sqlite.gold.
 //
-// The key is looked up through the Integration API org listing first; when it
-// is a root key (which that listing hides) the same grant is driven through
-// the dashboard session API after a cookie login as testEmail.
+// The key lookup is shared with TestFixtureKeyHasAiActions via
+// fixtureFindApiKey: the Integration API org listing first, falling back to
+// the dashboard session API's root-key endpoints after a cookie login as
+// testEmail.
 func TestFixtureGrantAiActions(t *testing.T) {
 	if os.Getenv("PANGOLIN_FIXTURE_GRANT") != "1" {
 		t.Skip("skipping by default: the AI grant is already baked into tests/fixtures/db.sqlite.gold; run `make test-acc-one TEST=TestFixtureGrantAiActions PANGOLIN_FIXTURE_GRANT=1` to re-apply it against the running test stack")
 	}
 
-	lastChars := testToken
-	if len(lastChars) > 4 {
-		lastChars = lastChars[len(lastChars)-4:]
-	}
-
-	// Preferred path: an org key visible via GET /org/{orgId}/api-keys. A
-	// future gold fixture may rotate the fixture key to an org key, in which
-	// case no session login is needed at all.
-	for _, key := range fixtureListApiKeys(t) {
-		if key.LastChars == lastChars {
-			keyID := key.APIKeyID
-			fixtureGrantAIActions(t, keyID, key.Name,
-				func(t *testing.T) []string { t.Helper(); return fixtureListApiKeyActions(t, keyID) },
-				func(t *testing.T, ids []string) { t.Helper(); fixtureSetApiKeyActions(t, keyID, ids) })
-			return
-		}
-	}
-
-	// Fallback: testToken is a root key, which the Integration API org list
-	// omits, so log into the dashboard and drive the grant through the session
-	// API's root-key endpoints instead of touching the UI.
-	t.Logf("no API key with lastChars %q is listed in org %q via the Integration API; trying the dashboard session API", lastChars, testOrgID)
-	session := fixtureSessionLogin(t)
-	for _, key := range fixtureSessionListApiKeys(t, session) {
-		if key.LastChars == lastChars {
-			keyID := key.APIKeyID
-			fixtureGrantAIActions(t, keyID, key.Name,
-				func(t *testing.T) []string { t.Helper(); return fixtureSessionListApiKeyActions(t, session, keyID) },
-				func(t *testing.T, ids []string) { t.Helper(); fixtureSessionSetApiKeyActions(t, session, keyID, ids) })
-			return
-		}
-	}
-	t.Fatalf("no API key with lastChars %q was found via the Integration API org listing or the session API root-key listing", lastChars)
+	apiKeyID, keyName, list, set := fixtureFindApiKey(t)
+	fixtureGrantAIActions(t, apiKeyID, keyName, list, set)
 }
