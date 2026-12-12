@@ -26,10 +26,10 @@ No nested groups; nothing `Sensitive`; `MarkdownDescription: "Fetch a site by na
 ## Client call and query mapping
 
 - `Read` calls `d.client.ListSites(data.OrgID.ValueString())` (`provider/data_source_site.go:72`).
-- `ListSites` issues `GET /org/{orgID}/sites` via `c.doRequest("GET", path, nil)` (`internal/client/site.go:49`) — no query parameters; `name` is NOT sent to the API.
+- `ListSites` issues `GET /org/{orgID}/sites` via `c.doRequest("GET", path, nil)` (`internal/client/site.go:51`) — no query parameters; `name` is NOT sent to the API.
 - Client-side linear match: `if *s.Name == data.Name.ValueString()` (`provider/data_source_site.go:78-80`); first match wins.
-- Response unmarshalled from wrapper `{ "sites": [...] }` into `[]Site` (`internal/client/site.go:54-58`); `Site` wire fields `siteId`, `orgId`, `name`, `niceId`, `newtId`, `pubKey`, `secret`, `address`, `subnet`, `type` (`internal/client/site.go:35-46`).
-- `GetSite` (`GET /site/{id}`, `internal/client/site.go:61-71`) exists but is unused by this data source.
+- Response unmarshalled from wrapper `{ "sites": [...] }` into `[]Site` (`internal/client/site.go:55-59`); `Site` wire fields `siteId`, `orgId`, `name`, `niceId`, `newtId`, `pubKey`, `secret`, `address`, `subnet`, `type` (`internal/client/site.go:36-47`).
+- `GetSite` (`GET /site/{id}`, `internal/client/site.go:62-72`) exists but is unused by this data source.
 
 ## ID / result handling
 
@@ -52,4 +52,4 @@ No nested groups; nothing `Sensitive`; `MarkdownDescription: "Fetch a site by na
 - tfplugindocs-generated (`:2`, `:26`); title `pangolin_site (Data Source)` (`:9`), description matches code (`:11`).
 - Required `name`/`org_id` (String) at `:31-32`, Read-Only `id` (Number) at `:36` — consistent with schema.
 - Example reads `data.pangolin_site.main.id` (`docs/data-sources/site.md:16-23`).
-- Omission (not contradiction): docs don't mention the client-side name scan over `GET /org/{org}/sites` (`provider/data_source_site.go:72-79` / `internal/client/site.go:49`).
+- Omission (not contradiction): docs don't mention the client-side name scan over `GET /org/{org}/sites` (`provider/data_source_site.go:72-79` / `internal/client/site.go:51`).

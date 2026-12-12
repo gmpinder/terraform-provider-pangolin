@@ -31,13 +31,13 @@ Methods on the struct: `Metadata`, `Schema`, `Configure`, `Create` (`:157`), `Re
 
 Client methods (`internal/client/site.go`, all through `c.doRequest`; base URL/token from provider config):
 
-- `GetSiteDefaults(orgID)` → `GET /org/{org}/pick-site-defaults` (`internal/client/site.go:22-24`); returns `SiteDefaults` with JSON keys `exitNodeId`, `address`, `publicKey`, `name`, `listenPort`, `endpoint`, `subnet`, `clientAddress`, `newtId`, `newtSecret` (`internal/client/site.go:9-20`).
-- `CreateSite(orgID, site)` → `PUT /org/{org}/site` (`internal/client/site.go:84-86`).
-- `GetSite(orgID, siteID)` → `GET /site/{id}` (`internal/client/site.go:61-63`).
-- `UpdateSite(siteID, site)` → `POST /site/{id}` (`internal/client/site.go:73-75`).
-- `DeleteSite(siteID)` → `DELETE /site/{id}` (`internal/client/site.go:95-97`).
-- `ListSites(orgID)` → `GET /org/{org}/sites`, unwraps `{"sites":[...]}` (`internal/client/site.go:48-59`) — used by the data source, not this resource.
-- Wire field names on `Site` (`internal/client/site.go:35-46`): `siteId`, `orgId`, `name`, `niceId`, `newtId`, `pubKey`, `secret`, `address`, `subnet`, `type`.
+- `GetSiteDefaults(orgID)` → `GET /org/{org}/pick-site-defaults` (`internal/client/site.go:23-25`); returns `SiteDefaults` with JSON keys `exitNodeId`, `address`, `publicKey`, `name`, `listenPort`, `endpoint`, `subnet`, `clientAddress`, `newtId`, `newtSecret` (`internal/client/site.go:10-21`).
+- `CreateSite(orgID, site)` → `PUT /org/{org}/site` (`internal/client/site.go:85-87`).
+- `GetSite(orgID, siteID)` → `GET /site/{id}` (`internal/client/site.go:62-64`).
+- `UpdateSite(siteID, site)` → `POST /site/{id}` (`internal/client/site.go:74-76`).
+- `DeleteSite(siteID)` → `DELETE /site/{id}` (`internal/client/site.go:96-98`).
+- `ListSites(orgID)` → `GET /org/{org}/sites`, unwraps `{"sites":[...]}` (`internal/client/site.go:49-60`) — used by the data source, not this resource.
+- Wire field names on `Site` (`internal/client/site.go:36-47`): `siteId`, `orgId`, `name`, `niceId`, `newtId`, `pubKey`, `secret`, `address`, `subnet`, `type`.
 
 ## ID handling
 
