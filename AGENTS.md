@@ -47,7 +47,7 @@ Go provider for the Pangolin Integration API, built on the Terraform Plugin Fram
 ## API ground truth
 
 - Read `tests/env/config/openapi.yaml` for the API shape.
-- Provider v2 supports Pangolin v1.18.0 and later.
+- Provider v2 supports Pangolin v1.27.0 and later.
 - Confirm endpoint availability against the README compatibility table.
 - Config takes `token` and an optional `base_url`.
 - Fall back to `PANGOLIN_TOKEN` and `PANGOLIN_BASE_URL` when unset.
