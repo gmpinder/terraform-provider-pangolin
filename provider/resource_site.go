@@ -79,9 +79,9 @@ func (r *siteResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"nice_id": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "The human readable string ID of the site.",
+				MarkdownDescription: "The human readable string ID of the site. Must consist of one or more lowercase letters, digits, and hyphens.",
 				Validators: []validator.String{
-					stringvalidator.RegexMatches(regexp.MustCompile(`^[a-z0-9-]$`), "Should be lowercase with hyphens"),
+					stringvalidator.RegexMatches(regexp.MustCompile(`^[a-z0-9-]+$`), "Should be lowercase with hyphens"),
 				},
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),

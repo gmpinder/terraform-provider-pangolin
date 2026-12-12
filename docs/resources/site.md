@@ -29,7 +29,7 @@ resource "pangolin_site" "example" {
 
 ### Optional
 
-- `nice_id` (String) The human readable string ID of the site.
+- `nice_id` (String) The human readable string ID of the site. Must consist of one or more lowercase letters, digits, and hyphens.
 - `type` (String)
 
 ### Read-Only
