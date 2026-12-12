@@ -1,6 +1,6 @@
 # pangolin_idp resource internals
 
-Workspace-relative `path:line` unless labelled otherwise. Two external sources are pinned references: `terraform-plugin-docs@v0.25.0` (generated-docs renderer) and `pangolin@1.26.0` (upstream Integration API implementation, cited as `pangolin@1.26.0/...`, repo root `/var/home/jerry/.local/share/opencode/repos/github.com/fosrl/pangolin@1.26.0`). The captured spec `tests/env/config/openapi.yaml` was regenerated on the 2026-12-11 test-stack bring-up; all its citations below are re-anchored against the current file.
+Workspace-relative `path:line` unless labelled otherwise. Two external sources are pinned references: `terraform-plugin-docs@v0.25.0` (generated-docs renderer) and `pangolin@1.26.0` (upstream Integration API implementation, cited as `pangolin@1.26.0/...`, repo root `/var/home/jerry/.local/share/opencode/repos/github.com/fosrl/pangolin@1.26.0`). The captured spec `tests/env/config/openapi.yaml` was regenerated on the 2026-12-11 test-stack bring-up; all its citations below are re-anchored against the current file. All `provider/resource_idp.go` citations were re-anchored 2026-12-12 after the Read nil-guard insertion — a pure +30-line block at `:270` shifted every citation at or below old line 270 by +30.
 
 ## Registration and TypeName
 
@@ -36,7 +36,7 @@ Validator asymmetry: the seven required strings all carry `LengthAtLeast(1)` (`:
 
 ## Operation signatures
 
-Metadata `provider/resource_idp.go:52`, Schema `:56`, Configure `:165`, Create `:177`, Read `:237`, Update `:288`, Delete `:336`, ImportState `:354` (all eight present).
+Metadata `provider/resource_idp.go:52`, Schema `:56`, Configure `:165`, Create `:177`, Read `:237`, Update `:318`, Delete `:366`, ImportState `:384` (all eight present; operation anchors re-anchored 2026-12-12).
 
 ## Literal error strings
 
@@ -45,10 +45,12 @@ Metadata `provider/resource_idp.go:52`, Schema `:56`, Configure `:165`, Create `
 | `provider/resource_idp.go:171` | `Unexpected Resource Configure Type` | `Expected *client.Client, got: %T` |
 | `:214` | `Error creating IdP` | `err.Error()` |
 | `:231` | `Error updating Idp` — lowercase p, and it is Create's second call | `err.Error()` |
-| `:266` | `Error reading IdP` | `err.Error()` |
-| `:328` | `Error updating IdP` — same event family as `:231`, different casing | `err.Error()` |
-| `:349` | `Error deleting IdP` | `err.Error()` |
-| `:357-:360` | `Invalid IdP ID` | `Error parsing IDP ID: %s` — casing mismatch within one pair |
+| `:266` | `Error reading IdP` — generic non-404 read failure | `err.Error()` |
+| `:278` | `Error reading IdP` — Read nil guard, missing `idp` (`:276-284`) | `IdP %d: the API response is missing the required "idp" object` |
+| `:288` | `Error reading IdP` — Read nil guard, null `idpOidcConfig` (`:286-297`) | `IdP %d has a null "idpOidcConfig" in the API response, so it is not an OIDC identity provider, which is the only kind this resource manages. This usually means the resource was imported against a non-OIDC IdP, which this resource cannot manage; to stop managing it, remove it from state with `terraform state rm <address>`.` |
+| `:358` | `Error updating IdP` — same event family as `:231`, different casing | `err.Error()` |
+| `:379` | `Error deleting IdP` | `err.Error()` |
+| `:387-:390` | `Invalid IdP ID` | `Error parsing IDP ID: %s` — casing mismatch within one pair |
 | `internal/client/client.go:209` | — (thrown error) | `API error (%d): %s` for any non-2xx (`client.go:208` guards `status < 200 \|\| >= 300`) |
 | `internal/client/client.go:218` | — | `API failure: %s` on envelope-level failure |
 
@@ -63,42 +65,43 @@ Metadata `provider/resource_idp.go:52`, Schema `:56`, Configure `:165`, Create `
 - `:230-232` AddError with **no `return`** — control falls through to `:234` `resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)`, so a failed mapping POST still records the resource.
 - Reason for two phases: the create request schema has no mapping fields (`openapi.yaml:28944-29006` lists `name…variant`; required is **only** `name` at `:29004-29005` — the regenerated spec relaxed the old seven-field required list), while the update body accepts `defaultRoleMapping` (`openapi.yaml:29096-29097`) and `defaultOrgMapping` (`:29098-29099`). Upstream create seeds them server-side: `defaultOrgMapping: \`'{{orgId}}'\`` (`pangolin@1.26.0/server/routers/idp/createOidcIdp.ts:130`), `defaultRoleMapping: \`'Member'\`` (`:131`) — the same literals as the provider's schema defaults at `provider/resource_idp.go:151` and `:145`.
 
-## Read flow (`:237-286`)
+## Read flow (`:237-316`)
 
 - `:244` `idp, err := r.client.GetIdP(ctx, data.ID.ValueInt64())` → `GET /idp/%d` (`internal/client/idp.go:54-56`); a `client.IsNotFound` branch (`:246`) warns "IdP %d was deleted out-of-band, removing it from state" (`:255-262`, message `:258`, structured id `idp_id` `:249-251`) and removes state (`:263`); other failures add `Error reading IdP` (`:266`).
-- `:270-283` reassign **14 of 15** fields: `ID`/`Name`/`AutoProvision` from `idp.Idp` (`:270`, `:271`, `:280`), `ClientID`…`Scopes`/`Variant` from `idp.IdpOidcConfig` (`:272-279`, `:281`), and the mappings at `:282` `DefaultOrgMapping` then `:283` `DefaultRoleMapping` (declaration order swapped vs the model struct — harmless).
-- **`RedirectUrl` is not reassigned** — the only model field Read leaves untouched (`internal/client/idp.go:14` marshals `redirectUrl` for the Create path). Upstream GET never returns it: `getIdp.ts` returns the raw join `data: idpRes` (`pangolin@1.26.0/server/routers/idp/getIdp.ts:94`) over `idp`/`idpOidcConfig`, and no `redirectUrl` column exists in either table; the value is generated on demand by `generateOidcRedirectUrl` (`pangolin@1.26.0/server/routers/idp/createOidcIdp.ts:151`). Consequence: after `ImportState` (`:363` sets only `id`), `redirect_url` reads as unset.
-- No conditional sub-fetches, no nil guard before `data.ID.ValueInt64()`, and **no nil guard on `idp.IdpOidcConfig`** — `:272-279` and `:281` dereference it unconditionally while the spec allows the object to be null (`openapi.yaml:29301`), so a non-OIDC row nils the provider (ledger §IDP CRASHES row, still open).
-- `:285` `resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)`.
+- **Nil guards (`:270-298`, added 2026-12-12)**: comment `:270-275` states the policy. `idp.Idp == nil` (`:276-:284`) adds `Error reading IdP` / `IdP %d: the API response is missing the required "idp" object` — the `idp` key is spec-required (`openapi.yaml:29357-:29358`), so nil there means a malformed response and gets no remediation hint. `idp.IdpOidcConfig == nil` (`:286-:297`) adds `Error reading IdP` with a message that names the import-a-non-OIDC-IdP scenario and carries the `terraform state rm <address>` hint (`:290-:293`). Both error rather than remove from state: removal would let the next plan silently recreate a fresh OIDC IdP. The null-config state cannot be produced through the Integration API (its only IdP create endpoint is `PUT /idp/oidc`), so no acceptance test exercises the guard — a defensive crash fix; the existing IdP tests pin the unchanged OIDC behavior.
+- `:300-313` reassign **14 of 15** fields: `ID`/`Name`/`AutoProvision` from `idp.Idp` (`:300`, `:301`, `:310`), `ClientID`…`Scopes`/`Variant` from `idp.IdpOidcConfig` (`:302-309`, `:311`), and the mappings at `:312` `DefaultOrgMapping` then `:313` `DefaultRoleMapping` (declaration order swapped vs the model struct — harmless).
+- **`RedirectUrl` is not reassigned** — the only model field Read leaves untouched (`internal/client/idp.go:14` marshals `redirectUrl` for the Create path). Upstream GET never returns it: `getIdp.ts` returns the raw join `data: idpRes` (`pangolin@1.26.0/server/routers/idp/getIdp.ts:94`) over `idp`/`idpOidcConfig`, and no `redirectUrl` column exists in either table; the value is generated on demand by `generateOidcRedirectUrl` (`pangolin@1.26.0/server/routers/idp/createOidcIdp.ts:151`). Consequence: after `ImportState` (`:393` sets only `id`), `redirect_url` reads as unset.
+- No conditional sub-fetches and no nil guard before `data.ID.ValueInt64()` (state always carries the id). The unguarded `idp.IdpOidcConfig` dereference that used to sit here — old `:272-279`/`:281`, while the spec allows the object to be null (`openapi.yaml:29301`) — is closed by the guard block above (ledger §IDP CRASHES row, **fixed** 2026-12-12).
+- `:315` `resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)`.
 
-## Update flow (`:288-334`)
+## Update flow (`:318-364`)
 
-- **Settle guards**: comment `:296-298` — an omitted Optional+Computed attribute is unknown in the plan; `:299-301` settles `EmailPath` and `:302-304` settles `NamePath` from the prior state, which is known, so an omitted attribute resends what the server already holds instead of the `""` an unknown would marshal as.
-- `:306-324` request struct carries all 13 mutable fields: `Idp{ Name :308, AutoProvision :309, DefaultRoleMapping :310, DefaultOrgMapping :311 }` + full `IdpOidcConfig{ ClientID :314 … Variant :322, EmailPath :319, NamePath :320 }` — i.e. unlike `pangolin_resource`, Update sends the whole config.
-- `:326` `_, err := r.client.UpdateIdP(ctx, state.ID.ValueInt64(), idp)` — response discarded. Upstream returns only `{ idpId }` (`pangolin@1.26.0/server/routers/idp/updateOidcIdp.ts:223-:230`), so nothing is lost.
-- `:328` AddError + `:329` `return`; `:332` `data.ID = state.ID`; `:333` `resp.State.Set`.
+- **Settle guards**: comment `:326-328` — an omitted Optional+Computed attribute is unknown in the plan; `:329-331` settles `EmailPath` and `:332-334` settles `NamePath` from the prior state, which is known, so an omitted attribute resends what the server already holds instead of the `""` an unknown would marshal as.
+- `:336-354` request struct carries all 13 mutable fields: `Idp{ Name :338, AutoProvision :339, DefaultRoleMapping :340, DefaultOrgMapping :341 }` + full `IdpOidcConfig{ ClientID :344 … Variant :352, EmailPath :349, NamePath :350 }` — i.e. unlike `pangolin_resource`, Update sends the whole config.
+- `:356` `_, err := r.client.UpdateIdP(ctx, state.ID.ValueInt64(), idp)` — response discarded. Upstream returns only `{ idpId }` (`pangolin@1.26.0/server/routers/idp/updateOidcIdp.ts:223-:230`), so nothing is lost.
+- `:358` AddError + `:359` `return`; `:362` `data.ID = state.ID`; `:363` `resp.State.Set`.
 - Upstream guards on the same path: 404 `"IdP not found"` when the row is gone (`pangolin@1.26.0/server/routers/idp/updateOidcIdp.ts:137`) and a rejection when `existingIdp.type !== "oidc"` (`:140`), so `Update` on an out-of-band deletion fails with `API error (404): IdP not found`.
 - Upstream skips body keys the client omitted: `Object.keys(...).filter(...!== undefined)` at `pangolin@1.26.0/server/routers/idp/updateOidcIdp.ts:185-:186` (the `idp` row) and `:205-:207` (the `idpOidcConfig` row). Combined with the nil-pointer `omitempty` on `emailPath`/`namePath` (`internal/client/idp.go:25-26`), a null pointer omits the key; the Update settle guards make that omission carry the prior known value, so a config that drops the attribute converges instead of diffing forever (the old "optional paths never clear" churn is resolved — clearing via deletion is still impossible, and explicit `""` semantics are unverified).
 
-## Delete flow (`:336-352`)
+## Delete flow (`:366-382`)
 
-- `:343` `err := r.client.DeleteOIDCIdP(ctx, data.ID.ValueInt64())` → `DELETE /idp/%d` (`internal/client/idp.go:78-80`, body discarded); `:349` AddError + `:350` `return`.
-- 404 tolerance: upstream 404s with `"IdP not found"` (`pangolin@1.26.0/server/routers/idp/deleteIdp.ts:71`) arrive as `NotFoundError` (`internal/client/client.go:204-206`), and `Delete` branches on `client.IsNotFound` (`:345`) returning quietly (`:347`), so the framework clears state (`terraform-plugin-framework@v1.19.0` `internal/fwserver/server_deleteresource.go:127-:129`); Read's branch (`:246`) removes state the same way, so an out-of-band deletion no longer survives.
+- `:373` `err := r.client.DeleteOIDCIdP(ctx, data.ID.ValueInt64())` → `DELETE /idp/%d` (`internal/client/idp.go:78-80`, body discarded); `:379` AddError + `:380` `return`.
+- 404 tolerance: upstream 404s with `"IdP not found"` (`pangolin@1.26.0/server/routers/idp/deleteIdp.ts:71`) arrive as `NotFoundError` (`internal/client/client.go:204-206`), and `Delete` branches on `client.IsNotFound` (`:375`) returning quietly (`:377`), so the framework clears state (`terraform-plugin-framework@v1.19.0` `internal/fwserver/server_deleteresource.go:127-:129`); Read's branch (`:246`) removes state the same way, so an out-of-band deletion no longer survives.
 - Scope asymmetry: writes are OIDC-specific (`PUT /idp/oidc` `internal/client/idp.go:42-44`, `POST /idp/%d/oidc` `:66-68`) and upstream update rejects rows whose stored `type` is not `oidc` (`updateOidcIdp.ts:140`), while `DELETE /idp/%d` is generic — so `pangolin_idp` can destroy IdPs it cannot manage. Upstream writes `type: "oidc"` only on its own create (`createOidcIdp.ts:128`).
 
-## ImportState (`:354-364`)
+## ImportState (`:384-394`)
 
-- `:355` `strconv.ParseInt(req.ID, 10, 64)` — bare integer, no `/` split (contrast role/site_resource which split, `provider/resource_role.go:197`, `provider/resource_site_resource.go` ImportState).
-- `:357-:360` error; `:363` sets only `path.Root("id")`. Everything else comes from the follow-up Read — which cannot supply `redirect_url`.
+- `:385` `strconv.ParseInt(req.ID, 10, 64)` — bare integer, no `/` split (contrast role/site_resource which split, `provider/resource_role.go:197`, `provider/resource_site_resource.go` ImportState).
+- `:387-:390` error; `:393` sets only `path.Root("id")`. Everything else comes from the follow-up Read — which cannot supply `redirect_url`.
 - Grep-search caution: searching `idp` across `provider/*.go` matches `idParts` in `resource_role.go:197-:218` and `resource_site_resource.go` identity parsing; those are identity-parsing hits, not IDP linkage.
 
 ## Wire structs and the request type (`internal/client/idp.go`)
 
 - `Idp` struct `:10-17`, all `*`-fields with `omitempty`: `idpId` (`:11`), `name` (`:12`), `autoProvision` (`:13`), `redirectUrl` (`:14`), `defaultRoleMapping` (`:15`), `defaultOrgMapping` (`:16`).
 - `IdpOidcConfig` `:19-29`, all `*string` with `omitempty`: `clientId`, `clientSecret`, `authUrl`, `tokenUrl`, `identifierPath`, `emailPath` (`:25`), `namePath` (`:26`), `scopes`, `variant` (`:20-28`).
-- **`IdpPost` `:31-34` is fixed**: it now **embeds** the two named types — `Idp` (`:32`) and `IdpOidcConfig` (`:33`) — with no field names or `json:` tags of its own. Go's `encoding/json` promotes the embedded structs' fields into the top level, so an `IdpPost` marshals to the **flat** body both write endpoints require, and the call sites' `Idp:`/`IdpOidcConfig:` designators (`provider/resource_idp.go:195`, `:199`, `:222`, `:307`, `:313`) resolve to the embedded type names. This replaced the old bare-member struct that marshalled to an empty body; the suite is green against the live server (39 pass / 1 by-design skip, 2026-12-11).
+- **`IdpPost` `:31-34` is fixed**: it now **embeds** the two named types — `Idp` (`:32`) and `IdpOidcConfig` (`:33`) — with no field names or `json:` tags of its own. Go's `encoding/json` promotes the embedded structs' fields into the top level, so an `IdpPost` marshals to the **flat** body both write endpoints require, and the call sites' `Idp:`/`IdpOidcConfig:` designators (`provider/resource_idp.go:195`, `:199`, `:222`, `:337`, `:343`) resolve to the embedded type names. This replaced the old bare-member struct that marshalled to an empty body; the suite is green against the live server (39 pass / 1 by-design skip, 2026-12-11).
 - `IdpGet` `:36-39` keeps the **nested** read shape: `Idp *Idp` with `` `json:"idp,omitempty"` `` (`:37`), `IdpOidcConfig *IdpOidcConfig` with `` `json:"idpOidcConfig,omitempty"` `` (`:38`). The two shapes differ because the wire differs: GET responses really are nested (`getIdp.ts:94` returns the join built at `getIdp.ts:23-:27`, accessors `idpRes.idpOidcConfig!` at `getIdp.ts:86-:90`), while create/update bodies are flat strict objects (`pangolin@1.26.0/server/routers/idp/createOidcIdp.ts:19-:33`, `updateOidcIdp.ts:24-:40` with `emailPath` optional at `:31`; this repo's spec agrees with `additionalProperties: false` at `openapi.yaml:29006` (create) and `:29120` (update)). Embedding gets the flat write shape without a hand-maintained duplicate field list.
-- Response decodes: `CreateIdP` unmarshals into `Idp` (`:48-50`) — matches the create response `{idpId, redirectUrl}` (`pangolin@1.26.0/server/routers/idp/createOidcIdp.ts:153-:157`; response type and data schema `:35-:42`; status 201 per the spec at `openapi.yaml:29008-29025`, tolerated by `client.go:208`); `GetIdP` decodes `IdpGet` (`:60-62`); `UpdateIdP` decodes `Idp` (`:72-74`) though the provider discards it at `provider/resource_idp.go:326`; `DeleteOIDCIdP` drops the body (`:80`).
+- Response decodes: `CreateIdP` unmarshals into `Idp` (`:48-50`) — matches the create response `{idpId, redirectUrl}` (`pangolin@1.26.0/server/routers/idp/createOidcIdp.ts:153-:157`; response type and data schema `:35-:42`; status 201 per the spec at `openapi.yaml:29008-29025`, tolerated by `client.go:208`); `GetIdP` decodes `IdpGet` (`:60-62`); `UpdateIdP` decodes `Idp` (`:72-74`) though the provider discards it at `provider/resource_idp.go:356`; `DeleteOIDCIdP` drops the body (`:80`).
 - GET decrypts credentials on the wire: `idpRes.idpOidcConfig!.clientSecret = decrypt(...)` (`getIdp.ts:89-:90`), so `client_secret` in Terraform state is the live plaintext value (`Sensitive: true` at `provider/resource_idp.go:83` only masks display).
 
 ## email_path/name_path: live-server shape (verified 2026-12-11)
@@ -135,7 +138,7 @@ Metadata `provider/resource_idp.go:52`, Schema `:56`, Configure `:165`, Create `
 
 - Two tests: `TestAccIDPOidc_Basic` at `provider/resource_idp_test.go:17`, skipped unless `TF_ACC` (`:18-20`); two steps at `:34-49`. `TestAccIDPOidc_Disappears` (`:118`) runs create → out-of-band delete during the state checks (`testAccDeleteOutOfBandStateCheck` call `:140-142`) → `ExpectNonEmptyPlan` (`:143`) → recreate (`:145-149`), with `CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_idp", testAccCheckIdpGone)` (`:153`).
 - Create fixture `testAccIDPOidcConfig` (`:54-71`) sets only the seven required attributes (`name`/`client_id`/`client_secret` randomized via `testRandToken()` `:24-27`, `auth_url = "https://example.com/oauth2/auth"` `:65`, `token_url` `:66`, `identifier_path = "sub"` `:67`, `scopes = "openid"` `:68`).
-- Update fixture `testAccIDPOidcConfigUpdated` (`:73-90`) changes `name` (updated name `:82`) and `scopes = "openid profile email"` `:87` in place — so `Update` (`provider/resource_idp.go:288-334`) is exercised, on the same instance, no recreate.
+- Update fixture `testAccIDPOidcConfigUpdated` (`:73-90`) changes `name` (updated name `:82`) and `scopes = "openid profile email"` `:87` in place — so `Update` (`provider/resource_idp.go:318-364`) is exercised, on the same instance, no recreate.
 - Assertions: `name`/`client_id`/`client_secret` (`:37-39`) and `TestCheckResourceAttrSet`-style `id` NotNull (`:40`); step two asserts `name` (`:46`) and `scopes` (`:47`). Nothing asserts `auto_provision`, `variant`, `default_role_mapping`, `default_org_mapping`, `email_path`, `name_path`, or `redirect_url`; no `TestExpectError`, no import step.
 - IDP helpers live in `resource_idp_test.go`: `testAccDeleteIdpOutOfBand` (`:95-102`, ctx-taking `issueDelete` shape), `testAccIDPOidcDisappearsChecks` (`:107-114`), `testAccCheckIdpGone` (`:159-173`, calls `GetIdP(context.Background(), own)` `:166` — the `TestCheckFunc` boundary carries no context).
 - Never exercised: the create failure path, the second-call failure at `provider/resource_idp.go:231`, ImportState, the `variant = "google"/"azure"` branches, the settle guards' unknown paths (`email_path`/`name_path` are never set in any fixture), and any `tags`/`sessionRevalidation` interaction.

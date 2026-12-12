@@ -12,7 +12,7 @@ One row per defect, each naming an action. `reference/defects.md` carries the ev
 ## Work the ledger in this order
 
 1. **SEMANTIC — `IdpPost`**: **FIXED** — `IdpPost` (`internal/client/idp.go:31-:34`) now **embeds** the named `Idp`/`IdpOidcConfig` types; Go's JSON promotion builds the flat body both write endpoints demand (`additionalProperties: false`), and the live server accepts it — suite green, 2026-12-11. Adjudication in `reference/defects.md` §IDP.
-2. **CRASHES** — `pangolin_idp` Read dereferences a null `IdpOidcConfig` (`provider/resource_idp.go:272-:281`); the `pangolin_rule` `GetRule` nil-deref is FIXED (`internal/client/rule.go:99`).
+2. **CRASHES** — clear: the `pangolin_idp` Read null-deref is FIXED (nil guards at `provider/resource_idp.go:276-:284`/`:286-:297`, 2026-12-12 — error-not-remove, `terraform state rm` hint, test-unreachable; §IDP); the `pangolin_rule` `GetRule` nil-deref was FIXED earlier (`internal/client/rule.go:99`).
 3. **FAILS-RUN** — the systemic 404 hole is **FIXED**: `doRequest` answers `NotFoundError` (`internal/client/client.go:204-206`) and `IsNotFound` (`:58-61`) is the typed signal every resource branches on.
 4. **SILENT-DRIFT** — plans that never converge: dropped `omitempty` fields, discarded Update responses, keep-known rebuild mappers (`headers`, `resource_ids` — §AI provider, §Virtual API key).
 5. **SPEC-DRIFT** — unmodeled knobs (`responseHeaders`, `tags`, `sessionRevalidation`, `skipToIdpId`, the granular add/remove endpoints) and the unwired `ListAiProviders`/`ListAiModels`/`ListAiBudgets`/`ListVirtualApiKeys` clients.
@@ -25,10 +25,10 @@ One row per defect, each naming an action. `reference/defects.md` carries the ev
 | `pangolin_resource` | model `responseHeaders`; add an `UpgradeState` test — `ConflictsWith()` args FIXED | §Resource |
 | `pangolin_target` | rebuild writes `Enabled` from the wrong row — health-check flag lost | §Target |
 | `pangolin_rule` | batch policy endpoint; per-category `value` validation — paging, nil-deref, import, destroy, and prose all FIXED | §Rule |
-| `pangolin_idp` | Read null-derefs a row with no `idpOidcConfig`; Create is not atomic — `IdpPost` and the optional-path churn are FIXED | §IDP |
+| `pangolin_idp` | Create is not atomic; `redirect_url` is a create-time snapshot (imported IdPs read it unset) — Read null-deref, `IdpPost`, and the optional-path churn are FIXED | §IDP |
 | `pangolin_role` | delete replacement resolved per-org — FIXED | §Role |
 | `pangolin_role` (data source) | resolve the `pangolin_role` TypeName collision experimentally | §Role data source |
-| `pangolin_site` | `nice_id` regex is `"^[a-z0-9-]$"` — missing `+`, multi-char ids fail | §Site |
+| `pangolin_site` | carry the dropped `type`/`name` constraints in prose; role-shaped import messages — `nice_id` regex and its tests FIXED | §Site |
 | `pangolin_site_resource` | no `UpgradeState`/state-compat test; create drops `enabled` — stale docs row FIXED | §Site resource |
 | `pangolin_site` (data source) | the name scan is undocumented; only the numeric id is exposed | §Site data source |
 | `pangolin_ai_provider` | keep-known blind spot hides out-of-band `headers` clears; `upstream_url` unnull-able on update; `ListAiProviders` unwired | §AI provider |
