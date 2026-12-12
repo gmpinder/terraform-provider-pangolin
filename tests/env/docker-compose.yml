@@ -2,7 +2,7 @@ networks:
   terraform-pangolin-provider:
 services:
   gerbil:
-    image: docker.io/fosrl/gerbil:latest
+    image: docker.io/fosrl/gerbil:1.6.1@sha256:03f61662b13d711e2c5f54238deaafe898a718d72dcec38cf0041ad4b932d9d2
     container_name: gerbil
     restart: unless-stopped
     depends_on:
@@ -25,8 +25,7 @@ services:
     networks:
       - terraform-pangolin-provider
   pangolin:
-    image: docker.io/fosrl/pangolin:latest
-    # image: harbor.jpnet.dev/fosrl/pangolin:latest
+    image: docker.io/fosrl/pangolin:1.28.3@sha256:4c584321065bf8b3be177a30592f91e28e088c50ea5b2e3649438c463a13edc3
     container_name: pangolin-test
     restart: unless-stopped
     environment:
