@@ -243,6 +243,11 @@ func TestAccTarget_HealthCheckEnabledSurvivesRefresh(t *testing.T) {
 					// its configured false. It is a distinct field, not a
 					// copy of the top-level flag.
 					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("health_check").AtMapKey("enabled"), knownvalue.Bool(false)),
+					// The fixture configures no headers, so the API returns
+					// none for the health check. Read must emit
+					// health_check.headers as a typed null in that case;
+					// a DynamicPseudoType value breaks conversion.
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("health_check").AtMapKey("headers"), knownvalue.Null()),
 				},
 			},
 		},
