@@ -39,6 +39,58 @@ type ResourceHeader struct {
 
 type ResourceHeaders []ResourceHeader
 
+// ResourceUpdate is the request body for POST /resource/{resourceId}
+// (openapi.yaml:6712-6926, mirroring pangolin@1.28.3
+// server/routers/resource/updateResource.ts:66-265). The body is a strict
+// object, so it carries no resourceId, orgId or mode key even though
+// Resource does for the create body and the response. All fields are
+// optional and an omitted key leaves the field unchanged server-side:
+// Drizzle's .set() only writes keys present in the parsed body
+// (updateResource.ts:901-905).
+//
+// The nullable fields are three-state via Nullable/NullableList: a nil
+// pointer omits the key (unchanged), a set value writes it, and
+// &Nullable[T]{Null: true} sends an explicit JSON null, which clears the
+// field — subdomain, tlsServerName, setHostHeader and postAuthPath are
+// .nullable() in the update schema (updateResource.ts:78, :114, :115, :154;
+// openapi.yaml:6728-6730, 6780-6785, 6873-6875). Headers and
+// RequestHeaders are nullable lists: ClearNullableList sends [] and
+// NullNullableList sends null; either way the server stores NULL when both
+// header keys resolve empty, because it merges them and nulls the result
+// (updateResource.ts:799-812). headers is the deprecated alias for
+// requestHeaders (updateResource.ts:133).
+//
+// The boolean policy fields (ssl, sso, blockAccess, emailWhitelistEnabled,
+// applyRules, enabled, stickySession) are optional but NOT nullable in the
+// update schema (updateResource.ts:79-107), so they stay plain pointers and
+// cannot be nulled. The schema also accepts keys the pangolin_resource
+// construct does not model — matchBaseDomain, loadBalancingStrategy,
+// responseHeaders, skipToIdpId, maintenanceMode*, maintenanceTitle,
+// maintenanceMessage, maintenanceEstimatedTime, mtlsEnabled, pamMode,
+// authDaemonMode, authDaemonPort, resourcePolicyId — and they are left off
+// this body.
+type ResourceUpdate struct {
+	Name                  *string                       `json:"name,omitempty"`
+	EmailWhitelistEnabled *bool                         `json:"emailWhitelistEnabled,omitempty"`
+	Subdomain             *Nullable[string]             `json:"subdomain,omitempty"`
+	ApplyRules            *bool                         `json:"applyRules,omitempty"`
+	DomainID              *string                       `json:"domainId,omitempty"`
+	NiceID                *string                       `json:"niceId,omitempty"`
+	Ssl                   *bool                         `json:"ssl,omitempty"`
+	BlockAccess           *bool                         `json:"blockAccess,omitempty"`
+	Sso                   *bool                         `json:"sso,omitempty"`
+	ProxyPort             *int32                        `json:"proxyPort,omitempty"`
+	Enabled               *bool                         `json:"enabled,omitempty"`
+	StickySession         *bool                         `json:"stickySession,omitempty"`
+	TlsServerName         *Nullable[string]             `json:"tlsServerName,omitempty"`
+	SetHostHeader         *Nullable[string]             `json:"setHostHeader,omitempty"`
+	Headers               *NullableList[ResourceHeader] `json:"headers,omitempty"`
+	ProxyProtocol         *bool                         `json:"proxyProtocol,omitempty"`
+	ProxyProtocolVersion  *int32                        `json:"proxyProtocolVersion,omitempty"`
+	PostAuthPath          *Nullable[string]             `json:"postAuthPath,omitempty"`
+	RequestHeaders        *NullableList[ResourceHeader] `json:"requestHeaders,omitempty"`
+}
+
 type ResourceUsers struct {
 	UserIds []string `json:"userIds"`
 }
@@ -142,11 +194,15 @@ func (c *Client) GetResource(ctx context.Context, resID int64) (*Resource, error
 	return decodeResource(data)
 }
 
-// UpdateResource issues POST /resource/{resourceId} and decodes the returned row
-// with decodeResource, which mirrors `requestHeaders` into `headers`.
-func (c *Client) UpdateResource(ctx context.Context, resID int64, res *Resource) (*Resource, error) {
+// UpdateResource issues POST /resource/{resourceId} with a ResourceUpdate
+// body and decodes the returned row with decodeResource, which mirrors
+// `requestHeaders` into `headers`. The body's nullable fields are
+// three-state: an omitted key leaves the field unchanged, a value sets it,
+// and the Nullable/NullableList null forms send an explicit JSON null that
+// clears the field server-side.
+func (c *Client) UpdateResource(ctx context.Context, resID int64, body *ResourceUpdate) (*Resource, error) {
 	path := fmt.Sprintf("/resource/%d", resID)
-	data, err := c.doRequest(ctx, "POST", path, res)
+	data, err := c.doRequest(ctx, "POST", path, body)
 	if err != nil {
 		return nil, err
 	}

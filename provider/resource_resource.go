@@ -619,6 +619,7 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					listvalidator.AlsoRequires(path.MatchRoot("sso")),
 					listvalidator.UniqueValues(),
 					listvalidator.ConflictsWith(proxyExpressions...),
+					resourceNoAdminRoleValidator{},
 				},
 				PlanModifiers: []planmodifier.List{
 					listplanmodifier.UseStateForUnknown(),
@@ -793,8 +794,8 @@ func resourceSettleCreated(data *resourceResourceModel, created *client.Resource
 // resourcePostCreateUpdate builds the body of the follow-up call that adds
 // the attributes the create call does not carry, branching on the planned
 // mode the same way the create body does.
-func resourcePostCreateUpdate(data resourceResourceModel, headers []client.ResourceHeader) *client.Resource {
-	updateResource := &client.Resource{
+func resourcePostCreateUpdate(data resourceResourceModel, headers []client.ResourceHeader) *client.ResourceUpdate {
+	updateResource := &client.ResourceUpdate{
 		Enabled: data.Enabled.ValueBoolPointer(),
 		NiceID:  data.NiceId.ValueStringPointer(),
 	}
@@ -804,14 +805,53 @@ func resourcePostCreateUpdate(data resourceResourceModel, headers []client.Resou
 		updateResource.Ssl = data.Ssl.ValueBoolPointer()
 		updateResource.BlockAccess = data.BlockAccess.ValueBoolPointer()
 		updateResource.Sso = data.Sso.ValueBoolPointer()
-		updateResource.TlsServerName = data.TlsServerName.ValueStringPointer()
-		updateResource.SetHostHeader = data.SetHostHeader.ValueStringPointer()
-		updateResource.Headers = headers
+		updateResource.TlsServerName = resourceNullableString(data.TlsServerName.ValueStringPointer())
+		updateResource.SetHostHeader = resourceNullableString(data.SetHostHeader.ValueStringPointer())
+		updateResource.Headers = resourceNullableHeaders(headers)
 	} else {
 		updateResource.ProxyProtocol = data.ProxyProtocol.ValueBoolPointer()
 		updateResource.ProxyProtocolVersion = data.ProxyProtocolVersion.ValueInt32Pointer()
 	}
 	return updateResource
+}
+
+// resourceNullableString wraps a plan value pointer for the three-state
+// update body: a nil pointer leaves the key out (unchanged server-side),
+// a set pointer sends the string. This keeps the pre-ResourceUpdate
+// omitempty behavior; it never sends an explicit null.
+func resourceNullableString(s *string) *client.Nullable[string] {
+	if s == nil {
+		return nil
+	}
+	return &client.Nullable[string]{Value: *s}
+}
+
+// resourceClearableString maps a planned Optional-only, user-removable string
+// into the three-state update body: a set value sends the string, and a null
+// plan value sends an explicit JSON null so the server clears the field
+// instead of keeping a stale value the next Read would resurrect. These
+// fields carry no server-side default, so an explicit null for an attribute
+// the config never sets is equivalent to leaving it unset. An unknown value
+// cannot reach an Optional-only attribute; omit the key if one ever does.
+func resourceClearableString(s types.String) *client.Nullable[string] {
+	if s.IsUnknown() {
+		return nil
+	}
+	if s.IsNull() {
+		return &client.Nullable[string]{Null: true}
+	}
+	return &client.Nullable[string]{Value: s.ValueString()}
+}
+
+// resourceNullableHeaders wraps a planned headers list for the update body.
+// A nil or empty list leaves the key out, matching the old omitempty
+// behavior on the shared Resource body; a non-empty list is sent as an
+// array. It never sends an explicit null.
+func resourceNullableHeaders(h []client.ResourceHeader) *client.NullableList[client.ResourceHeader] {
+	if len(h) == 0 {
+		return nil
+	}
+	return client.NewNullableList(h)
 }
 
 // resourceApplyPostCreateUpdate copies the follow-up call's response into
@@ -878,6 +918,46 @@ func (r *resourceResource) createSSOAccess(ctx context.Context, data resourceRes
 // which use proxy_port instead of the HTTP-side attributes.
 func rawMode(mode string) bool {
 	return mode == "tcp" || mode == "udp"
+}
+
+// resourceNoAdminRoleValidator rejects the admin role id in a roles list at
+// plan time. Pangolin auto-attaches each org's admin role to every resource
+// and the API refuses to assign it, while reads filter ADMIN_ID out, so a
+// config naming the admin role can never converge.
+type resourceNoAdminRoleValidator struct{}
+
+var _ validator.List = resourceNoAdminRoleValidator{}
+
+func (v resourceNoAdminRoleValidator) Description(_ context.Context) string {
+	return "list of role IDs must not include the admin role"
+}
+
+func (v resourceNoAdminRoleValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v resourceNoAdminRoleValidator) ValidateList(_ context.Context, req validator.ListRequest, resp *validator.ListResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	for _, elem := range req.ConfigValue.Elements() {
+		id, ok := elem.(types.Int64)
+		if !ok || id.IsNull() || id.IsUnknown() {
+			continue
+		}
+		if id.ValueInt64() == client.ADMIN_ID {
+			resp.Diagnostics.AddAttributeError(
+				req.Path,
+				"Invalid roles",
+				fmt.Sprintf(
+					"roles must not include the admin role (id %d): the admin role is attached to every resource automatically",
+					client.ADMIN_ID,
+				),
+			)
+			return
+		}
+	}
 }
 
 func checkConflicts(data resourceResourceModel, diags *diag.Diagnostics) {
@@ -1053,14 +1133,14 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
-	res := &client.Resource{
+	res := &client.ResourceUpdate{
 		Name:    data.Name.ValueStringPointer(),
 		NiceID:  data.NiceId.ValueStringPointer(),
 		Enabled: data.Enabled.ValueBoolPointer(),
 	}
 
 	if !rawMode(data.Mode.ValueString()) {
-		res.Subdomain = data.Subdomain.ValueStringPointer()
+		res.Subdomain = resourceNullableString(data.Subdomain.ValueStringPointer())
 		res.DomainID = data.DomainID.ValueStringPointer()
 		res.EmailWhitelistEnabled = data.EmailWhitelistEnabled.ValueBoolPointer()
 		res.ApplyRules = data.ApplyRules.ValueBoolPointer()
@@ -1068,10 +1148,10 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		res.BlockAccess = data.BlockAccess.ValueBoolPointer()
 		res.Sso = data.Sso.ValueBoolPointer()
 		res.StickySession = data.StickySession.ValueBoolPointer()
-		res.TlsServerName = data.TlsServerName.ValueStringPointer()
-		res.SetHostHeader = data.SetHostHeader.ValueStringPointer()
-		res.PostAuthPath = data.PostAuthPath.ValueStringPointer()
-		res.Headers = headers
+		res.TlsServerName = resourceClearableString(data.TlsServerName)
+		res.SetHostHeader = resourceClearableString(data.SetHostHeader)
+		res.PostAuthPath = resourceClearableString(data.PostAuthPath)
+		res.Headers = resourceNullableHeaders(headers)
 	} else {
 		res.ProxyPort = data.ProxyPort.ValueInt32Pointer()
 		res.ProxyProtocol = data.ProxyProtocol.ValueBoolPointer()

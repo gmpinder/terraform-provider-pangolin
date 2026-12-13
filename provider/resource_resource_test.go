@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"testing"
 
@@ -772,4 +773,156 @@ func TestAccResource_WithEmailWhitelist(t *testing.T) {
 			},
 		},
 	})
+}
+
+// TestAccResource_UpdateClearsRemovedOptionalAttribute proves that deleting
+// an optional, clearable attribute from config clears it server-side. Update
+// used to omit every wire key whose planned value was null (nil pointer
+// dropped by omitempty), so the attribute stayed server-side and the next
+// Read restored it: a permanent diff. Step 2 removes post_auth_path —
+// Optional-only in http mode and nullable on the wire — and asserts it is
+// null in state afterwards; the required empty refresh plan proves Read did
+// not resurrect the old value.
+func TestAccResource_UpdateClearsRemovedOptionalAttribute(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	// The fixture identities embed a random token so parallel runs never
+	// share them. The post_auth_path value itself is content, not an
+	// identity, and stays fixed.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-post-auth-path-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-post-auth-path-%s", rName)
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// Create and Read testing: the attribute must land in state.
+				Config: testAccResourceConfigPostAuthPath(name, subdomain),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("mode"), knownvalue.StringExact("http")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("subdomain"), knownvalue.StringExact(subdomain)),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("post_auth_path"), knownvalue.StringExact("/post-auth-path")),
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+				},
+			},
+			{
+				// Update and Read testing: removing post_auth_path from
+				// config must clear it server-side. Without
+				// ExpectNonEmptyPlan the step also demands empty
+				// non-refresh and refresh plans, which is where a
+				// resurrected value fails.
+				Config: testAccResourceConfigPostAuthPathRemoved(name, subdomain),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_resource.test", tfjsonpath.New("post_auth_path"), knownvalue.Null()),
+				},
+			},
+		},
+		// Destroy testing: the resource must be verifiably absent from the
+		// API afterwards.
+		CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_resource", testAccCheckResourceGone),
+	})
+}
+
+// TestAccResource_RolesRejectAdminRole proves naming the admin role in roles
+// is rejected at plan time. Pangolin auto-attaches each org's admin role to
+// every resource and the API refuses to assign it ("Admin role cannot be
+// assigned to resources"), while reads filter id 1 out, so the value can
+// never converge. The agreed fix is a plan-time validator rejecting ADMIN_ID
+// (1); this step must then fail the plan with wantError below, not with the
+// API error at apply. Until that validator exists the step is red: the plan
+// succeeds and apply dies with the API error, which wantError deliberately
+// does not match.
+func TestAccResource_RolesRejectAdminRole(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	// The fixture identities embed a random token so parallel runs never
+	// share them.
+	rName := testRandToken()
+	name := fmt.Sprintf("test-admin-role-resource-%s", rName)
+	subdomain := fmt.Sprintf("test-admin-role-%s", rName)
+
+	// The plan-time validator must emit exactly this message:
+	// "roles must not include the admin role (id 1): the admin role is
+	// attached to every resource automatically"
+	// The regexp matches that message only; it never matches the API's
+	// apply-time "Admin role cannot be assigned to resources".
+	wantError := regexp.MustCompile(`roles must not include the admin role`)
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				// roles = [1] names the org's admin role (ADMIN_ID). sso
+				// must be true to set roles at all. The step must fail at
+				// plan time with wantError.
+				Config:      testAccResourceConfigWithAdminRole(name, subdomain),
+				ExpectError: wantError,
+			},
+		},
+	})
+}
+
+func testAccResourceConfigPostAuthPath(name, subdomain string) string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id         = %[3]q
+    name           = %[4]q
+    mode           = "http"
+    subdomain      = %[5]q
+    domain_id      = "local"
+    post_auth_path = "/post-auth-path"
+    enabled        = true
+}
+`, testURL, testToken, testOrgID, name, subdomain)
+}
+
+func testAccResourceConfigPostAuthPathRemoved(name, subdomain string) string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id    = %[3]q
+    name      = %[4]q
+    mode      = "http"
+    subdomain = %[5]q
+    domain_id = "local"
+    enabled   = true
+}
+`, testURL, testToken, testOrgID, name, subdomain)
+}
+
+func testAccResourceConfigWithAdminRole(name, subdomain string) string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id    = %[3]q
+    name      = %[4]q
+    mode      = "http"
+    subdomain = %[5]q
+    domain_id = "local"
+    enabled   = true
+    sso       = true
+    roles     = [1]
+}
+`, testURL, testToken, testOrgID, name, subdomain)
 }
