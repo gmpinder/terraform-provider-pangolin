@@ -4,16 +4,13 @@ mode: primary
 permissions:
   - action: read
     resource: "*"
-    effect: deny
-  - action: read
-    resource: "Makefile"
     effect: allow
   - action: glob
     resource: "*"
-    effect: deny
+    effect: allow
   - action: grep
     resource: "*"
-    effect: deny
+    effect: allow
   - action: edit
     resource: "*"
     effect: deny
