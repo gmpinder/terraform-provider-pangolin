@@ -14,7 +14,7 @@ One row per defect, each naming an action. `reference/defects.md` carries the ev
 1. **SEMANTIC — `IdpPost`**: **FIXED** — `IdpPost` (`internal/client/idp.go:31-:34`) now **embeds** the named `Idp`/`IdpOidcConfig` types; Go's JSON promotion builds the flat body both write endpoints demand (`additionalProperties: false`), and the live server accepts it — suite green, 2026-12-11. Adjudication in `reference/defects.md` §IDP.
 2. **CRASHES** — clear: the `pangolin_idp` Read null-deref is FIXED (nil guards at `provider/resource_idp.go:276-:284`/`:286-:297`, 2026-12-12 — error-not-remove, `terraform state rm` hint, test-unreachable; §IDP); the `pangolin_rule` `GetRule` nil-deref was FIXED earlier (`internal/client/rule.go:99`).
 3. **FAILS-RUN** — the systemic 404 hole is **FIXED**: `doRequest` answers `NotFoundError` (`internal/client/client.go:204-206`) and `IsNotFound` (`:58-61`) is the typed signal every resource branches on.
-4. **SILENT-DRIFT** — plans that never converge: dropped `omitempty` fields, discarded Update responses, keep-known rebuild mappers (`headers`, `resource_ids` — §AI provider, §Virtual API key).
+4. **SILENT-DRIFT** — plans that never converge: dropped `omitempty` fields (the resource's clearable `post_auth_path`/`tls_server_name`/`host_header` now send explicit nulls — §Resource), discarded Update responses, keep-known rebuild mappers (`headers`, `resource_ids` — §AI provider, §Virtual API key).
 5. **SPEC-DRIFT** — unmodeled knobs (`responseHeaders`, `tags`, `sessionRevalidation`, `skipToIdpId`, the granular add/remove endpoints) and the unwired `ListAiProviders`/`ListAiModels`/`ListAiBudgets`/`ListVirtualApiKeys` clients.
 6. **DOCS-GAP / TEST-GAP** — generated docs drop every default, validator, and plan modifier; only the role and site data sources still lack a test file.
 
@@ -22,8 +22,8 @@ One row per defect, each naming an action. `reference/defects.md` carries the ev
 
 | Object | Top open task | Ledger section |
 |---|---|---|
-| `pangolin_resource` | model `responseHeaders`; add an `UpgradeState` test — `ConflictsWith()` args FIXED | §Resource |
-| `pangolin_target` | rebuild writes `Enabled` from the wrong row — health-check flag lost | §Target |
+| `pangolin_resource` | model `responseHeaders`; add an `UpgradeState` test — Update clearing, admin-role validator, and `ConflictsWith()` args FIXED; subdomain omit-vs-clear decided (omit path kept) | §Resource |
+| `pangolin_target` | health-check flag lost on rebuild — FIXED (`HCEnabled` + typed-null headers); residual: no clearing branch when the API returns no hostname/port | §Target |
 | `pangolin_rule` | batch policy endpoint; per-category `value` validation — paging, nil-deref, import, destroy, and prose all FIXED | §Rule |
 | `pangolin_idp` | Create is not atomic; `redirect_url` is a create-time snapshot (imported IdPs read it unset) — Read null-deref, `IdpPost`, and the optional-path churn are FIXED | §IDP |
 | `pangolin_role` | delete replacement resolved per-org — FIXED | §Role |
