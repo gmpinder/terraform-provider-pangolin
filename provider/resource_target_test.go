@@ -207,3 +207,83 @@ resource "pangolin_target" "test_healthcheck" {
 }
 `, testURL, testToken, testOrgID, ip, port, rName)
 }
+
+// TestAccTarget_HealthCheckEnabledSurvivesRefresh proves health_check.enabled
+// survives a refresh even when it differs from the top-level target enabled
+// flag. Read used to rebuild the health-check block from the top-level
+// target.Enabled instead of the health check's own field, so the first re-read
+// flipped health_check.enabled to the top-level value and left a permanent
+// diff. This fixture sets the two flags to opposite values (top-level
+// enabled = true, health_check.enabled = false): the buggy Read flips the
+// health-check flag back to true, the refresh plan after apply is then
+// non-empty, and the step fails. The ConfigStateChecks assert both flags
+// directly, and the required empty final plan proves Read kept them.
+func TestAccTarget_HealthCheckEnabledSurvivesRefresh(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	// The parent resource and site fixture identities embed a random token
+	// so parallel runs never share them.
+	rName := testRandToken()
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccTargetConfigHealthCheckEnabledMismatch(rName),
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("ip"), knownvalue.StringExact("10.0.0.1")),
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("port"), knownvalue.Int32Exact(80)),
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("id"), knownvalue.NotNull()),
+					// The top-level flag stays true...
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("enabled"), knownvalue.Bool(true)),
+					// ...while the health check's own enabled flag keeps
+					// its configured false. It is a distinct field, not a
+					// copy of the top-level flag.
+					statecheck.ExpectKnownValue("pangolin_target.test", tfjsonpath.New("health_check").AtMapKey("enabled"), knownvalue.Bool(false)),
+				},
+			},
+		},
+		// Destroy testing: the target under test must be verifiably absent
+		// from the API afterwards.
+		CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_target", testAccCheckTargetGone),
+	})
+}
+
+func testAccTargetConfigHealthCheckEnabledMismatch(rName string) string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+	base_url = %[1]q
+	token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+	org_id    = %[3]q
+	name      = "target-hc-enabled-app-%[4]s"
+	mode      = "http"
+	subdomain = "target-hc-enabled-%[4]s"
+	domain_id = "local"
+}
+
+resource "pangolin_site" "test" {
+	name   = "target-site-%[4]s"
+	org_id = %[3]q
+}
+
+resource "pangolin_target" "test" {
+	resource_id = pangolin_resource.test.id
+	site_id     = pangolin_site.test.id
+	ip          = "10.0.0.1"
+	port        = 80
+	enabled     = true
+
+	health_check = {
+		enabled  = false
+		hostname = "10.0.0.1"
+		port     = 80
+	}
+}
+`, testURL, testToken, testOrgID, rName)
+}

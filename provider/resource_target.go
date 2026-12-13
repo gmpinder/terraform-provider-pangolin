@@ -409,7 +409,7 @@ func (r *targetResource) Read(ctx context.Context, req resource.ReadRequest, res
 
 	if target.HCHostname != nil && target.HCPort != nil {
 		healthcheck := targetHealthCheck{
-			Enabled:           types.BoolPointerValue(target.Enabled),
+			Enabled:           types.BoolPointerValue(target.HCEnabled),
 			Path:              types.StringPointerValue(target.HCPath),
 			Scheme:            types.StringPointerValue(target.HCScheme),
 			Mode:              types.StringPointerValue(target.HCMode),
@@ -457,6 +457,17 @@ func (r *targetResource) Read(ctx context.Context, req resource.ReadRequest, res
 			)
 
 			resp.Diagnostics.Append(diags...)
+		} else {
+			// The API returned no headers: a typed null list matches the
+			// schema's element type, unlike the untyped zero value.
+			healthcheck.Headers = types.ListNull(
+				basetypes.ObjectType{
+					AttrTypes: map[string]attr.Type{
+						"name":  types.StringType,
+						"value": types.StringType,
+					},
+				},
+			)
 		}
 
 		data.HealthCheck, diags = types.ObjectValueFrom(ctx, data.HealthCheck.AttributeTypes(ctx), healthcheck)
