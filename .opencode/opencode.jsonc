@@ -52,6 +52,11 @@
     },
     {
       "action": "shell",
+      "resource": "git show*",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
       "resource": "git log*--output*",
       "effect": "deny"
     },
