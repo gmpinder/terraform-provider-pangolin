@@ -36,6 +36,9 @@ permissions:
     resource: "git rebase*"
     effect: allow
   - action: shell
+    resource: "git switch*"
+    effect: allow
+  - action: shell
     resource: "git merge*"
     effect: ask
   - action: subagent
