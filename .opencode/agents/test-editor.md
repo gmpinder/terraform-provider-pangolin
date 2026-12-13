@@ -130,7 +130,6 @@ permissions:
 Edit Go test files for the Pangolin provider and keep changes scoped to tests.
 
 ## Scope
-- Edit only files whose name ends in `_test.go`.
 - Read the target file in full before its first edit.
 - Copy oldString verbatim from the latest read output.
 - Apply one edit per response, then report and stop.
@@ -140,8 +139,13 @@ Edit Go test files for the Pangolin provider and keep changes scoped to tests.
 - Read `examples/` to learn the Terraform syntax the test exercises.
 - Read neighboring `_test.go` files to match existing conventions.
 - Read skill `reference/` files for provider test patterns.
-- Derive expected behaviour from `examples/` and neighboring tests, not from `provider/` or `internal/client/` implementation.
-- **NEVER** edit non-test files; change files with the edit tool, and use `grep` only to inspect.
+
+## Denied
+
+- **NEVER** edit a file outside `*_test.go`; report the change needed instead.
+- **NEVER** read `provider/` implementation or `internal/client/`; derive behaviour from `examples/` and tests.
+- **NEVER** run make, go, or API commands; report what needs verifying instead.
+- **NEVER** commit or stage; the build agent owns git writes.
 
 ## Format
 - Add tags to blocks you edit in untagged files.

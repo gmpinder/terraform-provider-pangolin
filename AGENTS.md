@@ -27,6 +27,7 @@ Go provider for the Pangolin Integration API, built on the Terraform Plugin Fram
 - Run acceptance tests with `make test-acc`.
 - Start the test stack with `make test-env-up`; stop with `test-env-down`.
 - Reset fixtures with `make test-reset`; wipe the stack with `test-env-clean`.
+- Probe live Integration API endpoints with `make api`; set `API_PATH` and `METHOD`.
 
 ## Acceptance testing
 

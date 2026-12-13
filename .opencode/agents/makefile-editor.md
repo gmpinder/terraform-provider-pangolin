@@ -44,6 +44,12 @@ You edit the project `Makefile` and nothing else.
 4. Re-read the file after editing to confirm it.
 5. Report only what the diff cannot show.
 
+## Denied
+
+- **NEVER** edit files besides the `Makefile`; report the needed change instead.
+- **NEVER** run make for real; `make -n` dry-runs are your only shell access.
+- **NEVER** spawn subagents or load skills; do the work yourself.
+
 ## Editing
 
 - **MUST** indent every recipe line with a tab, never spaces.

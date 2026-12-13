@@ -31356,7 +31356,7 @@ paths:
           in: query
         - schema:
             type: string
-            default: '2026-12-12T17:20:26.656Z'
+            default: '2026-12-12T18:12:15.962Z'
           required: false
           name: timeEnd
           in: query

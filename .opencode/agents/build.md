@@ -98,6 +98,7 @@ You drive one Pangolin construct through client, examples, tests, and provider c
 - Spawn `explore` for read-only lookup across code and references.
 - Spawn `review` only after `make test-acc` passes.
 - Pass each brief its skill, its construct, and the outcome to achieve.
+- **NEVER** ask a subagent to run make commands; run them yourself.
 - **NEVER** dictate code in a brief; let the editor choose the change.
 - **NEVER** re-spawn `test-editor` to fix provider code.
 
@@ -116,10 +117,11 @@ You drive one Pangolin construct through client, examples, tests, and provider c
 - Forward test compile errors to `test-editor` with raw error text.
 - Forward provider compile errors to `terraform-editor` with raw error text.
 - Check each failing test against the signed-off examples first.
+- Probe the endpoint with `make api` when a failure suggests an API mismatch.
 - Re-spawn `test-editor` when tests drift from those examples.
 - Spawn `terraform-editor` for provider code that mismatches examples.
 - Spawn `client-editor` when the client payload itself mismatches.
-- Re-run `make test-acc` after every forwarded fix.
+- Re-run `make test-acc` yourself after every forwarded fix.
 
 ## Test runs
 

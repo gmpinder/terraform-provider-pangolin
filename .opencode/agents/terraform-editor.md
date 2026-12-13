@@ -79,8 +79,14 @@ Edit one Terraform construct at a time in this provider, keeping it non-breaking
 - Keep every edit inside that construct's file plus its registration line.
 - Register the construct in `provider/provider.go` under `Resources()` or `DataSources()`.
 - Leave every other registration in `provider/provider.go` untouched.
-- Do not edit `*_test.go` files.
 - Read `internal/client/` to confirm the client call the construct uses.
+
+## Denied
+
+- **NEVER** edit `*_test.go` files; report test changes to the build agent.
+- **NEVER** edit `internal/client/`, `examples/`, or the `Makefile`; report the needed change.
+- **NEVER** run make, go, or API commands; the build agent runs the suite.
+- **NEVER** commit or stage; the build agent owns git writes.
 
 ## Skills
 

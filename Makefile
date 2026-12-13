@@ -1,4 +1,4 @@
-.PHONY: lint test-env-up test-env-down test-env-clean test-acc test-acc-one test-acc-debug test-acc-trace docs
+.PHONY: lint test-env-up test-env-down test-env-clean test-acc test-acc-one test-acc-debug test-acc-trace docs api
 
 # Acceptance-test CLI resolution: prefer OpenTofu, then Terraform from PATH.
 # If neither is installed TF_CLI is empty, the environment variable is passed
@@ -16,6 +16,21 @@ export TF_ACC_PROVIDER_NAMESPACE
 
 # Extra args for the linter, e.g. make lint LINT_ARGS="--fix"
 LINT_ARGS ?=
+
+# Integration API base URL for the test stack (port 3003 per
+# tests/env/config/config.yml); matches testURL in provider/test_utils_test.go
+API_BASE ?= http://localhost:3003/v1
+
+# Request method for the api target: get, post, put, or delete
+METHOD ?= get
+
+# API token for the api target: the test token from provider/test_utils_test.go
+# (testToken), sent as a Bearer header; override for a different token
+API_TOKEN ?= xt346da9r1xy71z.tg4sgocmc7ecebzaw7acasxct34bbt6duzoaizqs
+
+# Extra curl args for the api target, e.g. make api API_PATH=orgs \
+#   API_ARGS='-d @body.json -H "Content-Type: application/json"'
+API_ARGS ?=
 
 # Run the linter (requires golangci-lint on PATH)
 lint:
@@ -69,4 +84,15 @@ test-acc-trace: test-reset
 # Generate documentation
 docs:
 	ASDF_TERRAFORM_VERSION=1.10.0 go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs generate --provider-name pangolin
+
+# Call the test stack's Integration API with curl, authenticated with the test
+# token (API_TOKEN). Set API_PATH to the endpoint (no leading slash) and
+# METHOD to get/post/put/delete.
+# Usage: make api API_PATH=orgs METHOD=get
+# Extra curl flags go in API_ARGS, e.g. make api API_PATH=orgs \
+#   API_ARGS='-d @body.json -H "Content-Type: application/json"'
+api:
+	curl -sS -X $(shell echo $(METHOD) | tr '[:lower:]' '[:upper:]') \
+		-H "Authorization: Bearer $(API_TOKEN)" \
+		"$(API_BASE)/$(API_PATH)" $(API_ARGS)
 

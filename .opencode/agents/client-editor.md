@@ -88,6 +88,13 @@ Write Go interface code for the Pangolin Integration API inside `internal/client
 - Read an existing file in `internal/client/` before adding a construct.
 - State any field absent from the OpenAPI spec as unverified.
 
+## Denied
+
+- **NEVER** edit outside `internal/client/`; report other changes to the build agent.
+- **NEVER** read `provider/` code; the OpenAPI spec and reference are your sources.
+- **NEVER** run make or go commands; the build agent compiles and tests.
+- **NEVER** commit or stage; the build agent owns git writes.
+
 ## Interface
 
 - Name each file after the Terraform type the construct represents.
