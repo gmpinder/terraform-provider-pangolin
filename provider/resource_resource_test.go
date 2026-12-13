@@ -829,14 +829,14 @@ func TestAccResource_UpdateClearsRemovedOptionalAttribute(t *testing.T) {
 }
 
 // TestAccResource_RolesRejectAdminRole proves naming the admin role in roles
-// is rejected at plan time. Pangolin auto-attaches each org's admin role to
-// every resource and the API refuses to assign it ("Admin role cannot be
-// assigned to resources"), while reads filter id 1 out, so the value can
-// never converge. The agreed fix is a plan-time validator rejecting ADMIN_ID
-// (1); this step must then fail the plan with wantError below, not with the
-// API error at apply. Until that validator exists the step is red: the plan
-// succeeds and apply dies with the API error, which wantError deliberately
-// does not match.
+// is rejected at plan time by the plan-time validator
+// (resourceNoAdminRoleValidator), which rejects any roles list containing
+// ADMIN_ID (1) with the message "roles must not include the admin role
+// (id 1)". The step below asserts the plan fails with that error rather
+// than reaching apply. The value can never converge: Pangolin auto-attaches
+// each org's admin role to every resource and the API refuses to assign it
+// ("Admin role cannot be assigned to resources"), while reads filter id 1
+// out.
 func TestAccResource_RolesRejectAdminRole(t *testing.T) {
 	if os.Getenv("TF_ACC") == "" {
 		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")

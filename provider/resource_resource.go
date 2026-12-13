@@ -454,7 +454,7 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			},
 			"subdomain": schema.StringAttribute{
 				Optional:            true,
-				MarkdownDescription: "The subdomain for the resource. Requires `mode` to be an HTTP mode.",
+				MarkdownDescription: "The subdomain for the resource. Requires `mode` to be an HTTP mode. Removing this attribute re-addresses the resource to the domain's base address; the update fails if that address is reserved (for example, the dashboard) or already used by another resource.",
 				Validators: []validator.String{
 					stringvalidator.RegexMatches(
 						regexp.MustCompile(`^([a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?$`),
@@ -614,7 +614,7 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Computed:            true,
 				ElementType:         types.Int64Type,
 				Default:             listdefault.StaticValue(types.ListValueMust(types.Int64Type, []attr.Value{})),
-				MarkdownDescription: "A list of role IDs to give access to the resource.",
+				MarkdownDescription: "A list of role IDs to give access to the resource. Pangolin attaches the organization's admin role to every resource automatically, so do not list it: the plan-time validator rejects the admin role id.",
 				Validators: []validator.List{
 					listvalidator.AlsoRequires(path.MatchRoot("sso")),
 					listvalidator.UniqueValues(),
@@ -827,20 +827,26 @@ func resourceNullableString(s *string) *client.Nullable[string] {
 }
 
 // resourceClearableString maps a planned Optional-only, user-removable string
-// into the three-state update body: a set value sends the string, and a null
-// plan value sends an explicit JSON null so the server clears the field
-// instead of keeping a stale value the next Read would resurrect. These
-// fields carry no server-side default, so an explicit null for an attribute
-// the config never sets is equivalent to leaving it unset. An unknown value
-// cannot reach an Optional-only attribute; omit the key if one ever does.
-func resourceClearableString(s types.String) *client.Nullable[string] {
-	if s.IsUnknown() {
+// plus its prior state value into the three-state update body. A set planned
+// value sends the string. A null planned value sends an explicit JSON null so
+// the server clears the field instead of keeping a stale value the next Read
+// would resurrect — but only when the prior state held a non-null value. When
+// prior state and plan are both null, the key is omitted: sending an explicit
+// null for an attribute that was never set would rely on the server's request
+// schema accepting null for it, which the minimum supported Pangolin v1.27.0
+// does not guarantee. An unknown value cannot reach an Optional-only
+// attribute; omit the key if one ever does.
+func resourceClearableString(planned, prior types.String) *client.Nullable[string] {
+	if planned.IsUnknown() {
 		return nil
 	}
-	if s.IsNull() {
+	if planned.IsNull() {
+		if prior.IsNull() || prior.IsUnknown() {
+			return nil
+		}
 		return &client.Nullable[string]{Null: true}
 	}
-	return &client.Nullable[string]{Value: s.ValueString()}
+	return &client.Nullable[string]{Value: planned.ValueString()}
 }
 
 // resourceNullableHeaders wraps a planned headers list for the update body.
@@ -921,9 +927,10 @@ func rawMode(mode string) bool {
 }
 
 // resourceNoAdminRoleValidator rejects the admin role id in a roles list at
-// plan time. Pangolin auto-attaches each org's admin role to every resource
-// and the API refuses to assign it, while reads filter ADMIN_ID out, so a
-// config naming the admin role can never converge.
+// plan time. The check targets client.ADMIN_ID = 1, the id treated as the
+// org's admin role by Pangolin convention: the same id GetResourceRoles
+// filters out of reads and the API refuses to assign ("Admin role cannot be
+// assigned to resources"), so a config naming it can never converge.
 type resourceNoAdminRoleValidator struct{}
 
 var _ validator.List = resourceNoAdminRoleValidator{}
@@ -1140,6 +1147,18 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	if !rawMode(data.Mode.ValueString()) {
+		// The server recomputes the resource address whenever domainId is in
+		// the body, and it treats an omitted subdomain and an explicit null
+		// subdomain identically: both resolve to the domain's base address
+		// (verified against the live test stack, 2026-12-13). So the omit
+		// path here has the same server-side effect as clearing to null,
+		// without relying on the request schema accepting null (see
+		// resourceClearableString). Removing subdomain from config therefore
+		// re-addresses the resource to the base address, which fails with 409
+		// when that address is reserved (dashboard on every build; login page
+		// only on cloud/enterprise builds) or already taken by another
+		// resource. Do not fold subdomain into resourceClearableString: an
+		// explicit null changes nothing server-side.
 		res.Subdomain = resourceNullableString(data.Subdomain.ValueStringPointer())
 		res.DomainID = data.DomainID.ValueStringPointer()
 		res.EmailWhitelistEnabled = data.EmailWhitelistEnabled.ValueBoolPointer()
@@ -1148,9 +1167,9 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		res.BlockAccess = data.BlockAccess.ValueBoolPointer()
 		res.Sso = data.Sso.ValueBoolPointer()
 		res.StickySession = data.StickySession.ValueBoolPointer()
-		res.TlsServerName = resourceClearableString(data.TlsServerName)
-		res.SetHostHeader = resourceClearableString(data.SetHostHeader)
-		res.PostAuthPath = resourceClearableString(data.PostAuthPath)
+		res.TlsServerName = resourceClearableString(data.TlsServerName, state.TlsServerName)
+		res.SetHostHeader = resourceClearableString(data.SetHostHeader, state.SetHostHeader)
+		res.PostAuthPath = resourceClearableString(data.PostAuthPath, state.PostAuthPath)
 		res.Headers = resourceNullableHeaders(headers)
 	} else {
 		res.ProxyPort = data.ProxyPort.ValueInt32Pointer()

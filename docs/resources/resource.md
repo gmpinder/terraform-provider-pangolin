@@ -113,11 +113,11 @@ resource "pangolin_resource" "example" {
 - `proxy_port` (Number) The port to proxy if `mode` is `tcp` or `udp`
 - `proxy_protocol` (Boolean) Enable the proxy protocol.
 - `proxy_protocol_version` (Number) Version 1 is text-based and widely supported. Version 2 is binary and more efficient but less compatible. Make sure servers transport is added to dynamic config.
-- `roles` (List of Number) A list of role IDs to give access to the resource.
+- `roles` (List of Number) A list of role IDs to give access to the resource. Pangolin attaches the organization's admin role to every resource automatically, so do not list it: the plan-time validator rejects the admin role id.
 - `ssl` (Boolean) Enable SSL for the resource.
 - `sso` (Boolean) Allow Pangolin SSO auth.
 - `sticky_session` (Boolean) Whether or not to enable sticky sessions. Requires `mode` to be an HTTP mode.
-- `subdomain` (String) The subdomain for the resource. Requires `mode` to be an HTTP mode.
+- `subdomain` (String) The subdomain for the resource. Requires `mode` to be an HTTP mode. Removing this attribute re-addresses the resource to the domain's base address; the update fails if that address is reserved (for example, the dashboard) or already used by another resource.
 - `tls_server_name` (String) The hostname expected by the SSL endpoint
 - `users` (List of String) A list of user IDs to give access to the resource.
 
