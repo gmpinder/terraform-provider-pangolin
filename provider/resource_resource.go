@@ -830,12 +830,17 @@ func resourceNullableString(s *string) *client.Nullable[string] {
 // plus its prior state value into the three-state update body. A set planned
 // value sends the string. A null planned value sends an explicit JSON null so
 // the server clears the field instead of keeping a stale value the next Read
-// would resurrect — but only when the prior state held a non-null value. When
-// prior state and plan are both null, the key is omitted: sending an explicit
-// null for an attribute that was never set would rely on the server's request
-// schema accepting null for it, which the minimum supported Pangolin v1.27.0
-// does not guarantee. An unknown value cannot reach an Optional-only
-// attribute; omit the key if one ever does.
+// would resurrect — but only when the prior state held a non-null value.
+// Null-acceptance at the compatibility floor is verified, not assumed: the
+// v1.27.0 tag source (server/routers/resource/updateResource.ts) has
+// updateHttpResourceBodySchema marking tlsServerName, setHostHeader, and
+// postAuthPath (and subdomain) as z.string().nullable().optional(), and the
+// parsed nulls flow through Drizzle's .set() to NULL the column. The
+// both-null omission is retained as wire discipline rather than a
+// null-acceptance hedge: an explicit null on an already-null field is
+// behaviorally identical to omitting the key, and omission keeps the payload
+// minimal. An unknown value cannot reach an Optional-only attribute; omit
+// the key if one ever does.
 func resourceClearableString(planned, prior types.String) *client.Nullable[string] {
 	if planned.IsUnknown() {
 		return nil
@@ -869,9 +874,12 @@ func resourceNullableHeaders(h []client.ResourceHeader) *client.NullableList[cli
 // prior state held a non-empty list: an omitted key retains the server's
 // requestHeaders, while the server merges the headers and requestHeaders
 // body keys and NULLs an empty result, so [] clears the residue (the null
-// form would clear equally, but [] needs no null-acceptance assumption).
-// Planned empty + prior empty omits the key. An unknown planned value
-// cannot reach an Optional-only attribute; omit the key if one ever does.
+// form would clear equally and is schema-legal at the v1.27.0 floor too —
+// the schema declares these keys as nullable arrays and the merge-and-NULL
+// logic is unchanged through 1.28.3 — but [] is kept, needing no
+// null-acceptance assumption). Planned empty + prior empty omits the key.
+// An unknown planned value cannot reach an Optional-only attribute; omit
+// the key if one ever does.
 func resourceUpdateHeaders(planned []client.ResourceHeader, prior types.List) *client.NullableList[client.ResourceHeader] {
 	if len(planned) > 0 {
 		return client.NewNullableList(planned)
@@ -1161,7 +1169,7 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 
 	roles, err := r.client.GetResourceRoles(ctx, *res.ID)
 	if err != nil {
-		resp.Diagnostics.AddError("error getting user list", err.Error())
+		resp.Diagnostics.AddError("error getting role list", err.Error())
 	} else {
 		list, diags := types.ListValueFrom(ctx, types.Int64Type, roles)
 
