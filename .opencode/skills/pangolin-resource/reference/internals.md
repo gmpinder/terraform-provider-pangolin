@@ -177,6 +177,11 @@ Thirteen `TestAccResource_*` functions, all gated on `TF_ACC`. Every fixture set
 - Read-Only list shows only `id` at `:126`, though 13 schema attrs are `Computed: true` (`:404`, `:426`, `:475`, `:493`, `:504`, `:515`, `:562`, `:573`, `:588`, `:599`, `:614`, `:638`, `:649` — plus `id`).
 - Prose like "Requires `mode` to be an HTTP mode" (`:105`, `:112`, `:119`, `:120`) and "The port to proxy if `mode` is `tcp` or `udp`" (`:113`) is description text only; enforcement lives in `checkConflicts`. The admin-role restriction is carried in prose because validators never render: `roles` description `:116` (schema `:617`) and the `subdomain` re-addressing note `:120` (schema `:457`), both regenerated with the follow-ups. tfplugindocs drops every validator, default, and plan modifier (`Between(1,65535)` `:632`, `OneOf(1,2)` `:652`, `UniqueValues()` `:579`/`:605`/`:620`, `RequiresReplace` `:414`/`:446`).
 
+## Cross-object linkage
+
+- `pangolin_target` stores this `resource_id`; `pangolin_rule` attaches here, gated by `apply_rules`; `pangolin_role` supplies ids stored in `roles`.
+- `pangolin_idp` — `sso` gates `roles`/`users`, but no attribute carries an IdP id; `pangolin_site`/`pangolin_site_resource` are per-site objects, and `domain_id` has no construct of its own.
+
 ## API drift (`tests/env/config/openapi.yaml`, regenerated 2026-12-11)
 
 - Resource paths in the current spec: create `/org/{orgId}/resource` `:8280`, `/resource/{resourceId}` `:6326`, users `:9918`, roles `:4601`, whitelist `:10428`, plus granular `whitelist/add` `:11790`, `whitelist/remove` `:11902`, `roles/add` `:12014`, `roles/remove` `:12125`, `users/add` `:12230`, `users/remove` `:12337` — the provider uses whole-list POSTs, never the add/remove variants.
