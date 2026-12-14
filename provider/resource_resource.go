@@ -852,12 +852,71 @@ func resourceClearableString(planned, prior types.String) *client.Nullable[strin
 // resourceNullableHeaders wraps a planned headers list for the update body.
 // A nil or empty list leaves the key out, matching the old omitempty
 // behavior on the shared Resource body; a non-empty list is sent as an
-// array. It never sends an explicit null.
+// array. It never sends an explicit null. Only the post-create body uses
+// this shape: the create path legitimately omits empty headers, while the
+// in-place Update path must clear residue and uses resourceUpdateHeaders.
 func resourceNullableHeaders(h []client.ResourceHeader) *client.NullableList[client.ResourceHeader] {
 	if len(h) == 0 {
 		return nil
 	}
 	return client.NewNullableList(h)
+}
+
+// resourceUpdateHeaders maps a planned headers list plus the prior state
+// headers list into the three-state update body, following the
+// resourceClearableString discipline. A non-empty planned list is sent as
+// an array. A planned empty list sends the clear form ([]) only when the
+// prior state held a non-empty list: an omitted key retains the server's
+// requestHeaders, while the server merges the headers and requestHeaders
+// body keys and NULLs an empty result, so [] clears the residue (the null
+// form would clear equally, but [] needs no null-acceptance assumption).
+// Planned empty + prior empty omits the key. An unknown planned value
+// cannot reach an Optional-only attribute; omit the key if one ever does.
+func resourceUpdateHeaders(planned []client.ResourceHeader, prior types.List) *client.NullableList[client.ResourceHeader] {
+	if len(planned) > 0 {
+		return client.NewNullableList(planned)
+	}
+	if prior.IsNull() || prior.IsUnknown() || len(prior.Elements()) == 0 {
+		return nil
+	}
+	return client.ClearNullableList[client.ResourceHeader]()
+}
+
+// resourceHeaderObjectType is the element object type of the headers list
+// schema (name/value strings), used for the typed null/empty forms below.
+var resourceHeaderObjectType = types.ObjectType{
+	AttrTypes: map[string]attr.Type{
+		"name":  types.StringType,
+		"value": types.StringType,
+	},
+}
+
+// resourceHeadersList renders the API's header list into state. headers is
+// config-only (Optional, not Computed, no Default and no plan modifiers),
+// so the planned value is the config value verbatim and [] and null are
+// distinct config values. The empty-API rendering is therefore
+// state-aware, following the prior state's headers nullness: a non-empty
+// API list is rendered element by element; an empty API list becomes a
+// typed empty (non-null) list when the prior state held a non-null list,
+// so an explicit `headers = []` converges ([] <-> []) instead of flipping
+// to null and diffing forever; it becomes a typed null list when the prior
+// state was null (or unknown, defensively), so an omitted or removed
+// config converges null <-> null.
+func resourceHeadersList(ctx context.Context, headers []client.ResourceHeader, prior types.List) (types.List, diag.Diagnostics) {
+	if len(headers) == 0 {
+		if !prior.IsNull() && !prior.IsUnknown() {
+			return types.ListValueMust(resourceHeaderObjectType, []attr.Value{}), nil
+		}
+		return types.ListNull(resourceHeaderObjectType), nil
+	}
+	elems := make([]resourceHeader, 0, len(headers))
+	for _, h := range headers {
+		elems = append(elems, resourceHeader{
+			Name:  types.StringValue(h.Name),
+			Value: types.StringValue(h.Value),
+		})
+	}
+	return types.ListValueFrom(ctx, resourceHeaderObjectType, elems)
 }
 
 // resourceApplyPostCreateUpdate copies the follow-up call's response into
@@ -1068,46 +1127,61 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 				data.EmailWhiteList = list
 			}
 		}
+	} else {
+		// The server refuses every whitelist write while the gate is off
+		// (even an empty list), so a residue set while the gate was on is
+		// unmanageable and a fetch would put it into state. The signed-off
+		// semantics are that the whitelist does not exist while the gate is
+		// off: clear the attribute instead of fetching. The gate-on update
+		// POSTs the planned list, which cleans the stale server value.
+		data.EmailWhiteList = types.ListValueMust(types.StringType, []attr.Value{})
 	}
 
-	if data.Sso.ValueBool() {
-		users, err := r.client.GetResourceUsers(ctx, *res.ID)
-		if err != nil {
-			resp.Diagnostics.AddError("error getting user list", err.Error())
+	// The users and roles fetches are ungated: the list endpoints return
+	// values regardless of sso, and the roles list always contains the
+	// auto-attached admin role, which GetResourceRoles filters out (state
+	// must never contain it). Fetching unconditionally keeps state mirroring
+	// the server instead of stranding a stale list when sso flips off.
+	// The raw-mode (tcp/udp) traffic is deliberate: checkConflicts
+	// guarantees empty users/roles lists there, the endpoints accept the
+	// calls (suite-verified by the TCP/UDP tests), and uniform code was
+	// chosen over a mode branch.
+	users, err := r.client.GetResourceUsers(ctx, *res.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("error getting user list", err.Error())
+	} else {
+		list, diags := types.ListValueFrom(ctx, types.StringType, users)
+
+		if diags.HasError() {
+			resp.Diagnostics.Append(diags...)
 		} else {
-			list, diags := types.ListValueFrom(ctx, types.StringType, users)
-
-			if diags.HasError() {
-				resp.Diagnostics.Append(diags...)
-			} else {
-				data.Users = list
-			}
-		}
-
-		roles, err := r.client.GetResourceRoles(ctx, *res.ID)
-		if err != nil {
-			resp.Diagnostics.AddError("error getting user list", err.Error())
-		} else {
-			list, diags := types.ListValueFrom(ctx, types.Int64Type, roles)
-
-			if diags.HasError() {
-				resp.Diagnostics.Append(diags...)
-			} else {
-				data.Roles = list
-			}
+			data.Users = list
 		}
 	}
 
-	if len(res.Headers) > 0 {
-		rHeaders := make([]resourceHeader, len(res.Headers))
+	roles, err := r.client.GetResourceRoles(ctx, *res.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("error getting user list", err.Error())
+	} else {
+		list, diags := types.ListValueFrom(ctx, types.Int64Type, roles)
 
-		for i, header := range res.Headers {
-			rHeaders[i] = resourceHeader{
-				Name:  types.StringValue(header.Name),
-				Value: types.StringValue(header.Value),
-			}
+		if diags.HasError() {
+			resp.Diagnostics.Append(diags...)
+		} else {
+			data.Roles = list
 		}
-		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("headers"), rHeaders)...)
+	}
+
+	// Propagate the API's headers into the model so the state write below
+	// carries them: headers is config-only, so the empty-API rendering is
+	// state-aware — an explicit `headers = []` stays [] and an omitted or
+	// removed config converges to null instead of being resurrected by the
+	// next refresh or diffing forever.
+	headersList, diags := resourceHeadersList(ctx, res.Headers, data.Headers)
+	if diags.HasError() {
+		resp.Diagnostics.Append(diags...)
+	} else {
+		data.Headers = headersList
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -1170,7 +1244,7 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		res.TlsServerName = resourceClearableString(data.TlsServerName, state.TlsServerName)
 		res.SetHostHeader = resourceClearableString(data.SetHostHeader, state.SetHostHeader)
 		res.PostAuthPath = resourceClearableString(data.PostAuthPath, state.PostAuthPath)
-		res.Headers = resourceNullableHeaders(headers)
+		res.Headers = resourceUpdateHeaders(headers, state.Headers)
 	} else {
 		res.ProxyPort = data.ProxyPort.ValueInt32Pointer()
 		res.ProxyProtocol = data.ProxyProtocol.ValueBoolPointer()
@@ -1198,31 +1272,34 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		}
 	}
 
-	if data.Sso.ValueBool() {
-		var roles []int64
-		diags := data.Roles.ElementsAs(ctx, &roles, false)
+	// The roles and users POSTs are ungated: the setters accept writes even
+	// when sso is false, and checkConflicts guarantees sso=false implies
+	// empty planned lists, so the always-POST of the planned list clears
+	// server-side residue when sso flips off. The main UpdateResource above
+	// already ran, so a gate flip lands before these writes.
+	var roles []int64
+	diags := data.Roles.ElementsAs(ctx, &roles, false)
 
-		if diags.HasError() {
-			resp.Diagnostics.Append(diags...)
-		} else {
-			err = r.client.UpdateResourceRoles(ctx, state.ID.ValueInt64(), roles)
+	if diags.HasError() {
+		resp.Diagnostics.Append(diags...)
+	} else {
+		err = r.client.UpdateResourceRoles(ctx, state.ID.ValueInt64(), roles)
 
-			if err != nil {
-				resp.Diagnostics.AddError("error updating roles", err.Error())
-			}
+		if err != nil {
+			resp.Diagnostics.AddError("error updating roles", err.Error())
 		}
+	}
 
-		var users []string
-		diags = data.Users.ElementsAs(ctx, &users, false)
+	var users []string
+	diags = data.Users.ElementsAs(ctx, &users, false)
 
-		if diags.HasError() {
-			resp.Diagnostics.Append(diags...)
-		} else {
-			err = r.client.UpdateResourceUsers(ctx, state.ID.ValueInt64(), users)
+	if diags.HasError() {
+		resp.Diagnostics.Append(diags...)
+	} else {
+		err = r.client.UpdateResourceUsers(ctx, state.ID.ValueInt64(), users)
 
-			if err != nil {
-				resp.Diagnostics.AddError("error updating users", err.Error())
-			}
+		if err != nil {
+			resp.Diagnostics.AddError("error updating users", err.Error())
 		}
 	}
 
