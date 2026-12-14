@@ -22,7 +22,7 @@ One row per defect, each naming an action. `reference/defects.md` carries the ev
 
 | Object | Top open task | Ledger section |
 |---|---|---|
-| `pangolin_resource` | model `responseHeaders`; add an `UpgradeState` test — Update clearing, admin-role validator, and `ConflictsWith()` args FIXED; subdomain omit-vs-clear decided (omit path kept) | §Resource |
+| `pangolin_resource` | model `responseHeaders`; add an `UpgradeState` test — Update clearing, admin-role validator, `ConflictsWith()` args, and server-side residue (ungated lists, W2 whitelist gate, headers clear-form) FIXED; subdomain omit-vs-clear decided (omit path kept) | §Resource |
 | `pangolin_target` | health-check flag lost on rebuild — FIXED (`HCEnabled` + typed-null headers); residual: no clearing branch when the API returns no hostname/port | §Target |
 | `pangolin_rule` | batch policy endpoint; per-category `value` validation — paging, nil-deref, import, destroy, and prose all FIXED | §Rule |
 | `pangolin_idp` | Create is not atomic; `redirect_url` is a create-time snapshot (imported IdPs read it unset) — Read null-deref, `IdpPost`, and the optional-path churn are FIXED | §IDP |
