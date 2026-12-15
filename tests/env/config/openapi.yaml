@@ -31350,13 +31350,13 @@ paths:
           in: path
         - schema:
             type: string
-            default: '2026-12-05T00:00:00.000Z'
+            default: '2026-12-08T00:00:00.000Z'
           required: false
           name: timeStart
           in: query
         - schema:
             type: string
-            default: '2026-12-12T18:12:15.962Z'
+            default: '2026-12-15T13:26:59.390Z'
           required: false
           name: timeEnd
           in: query
