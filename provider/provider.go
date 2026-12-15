@@ -96,6 +96,7 @@ func (p *pangolinProvider) Resources(_ context.Context) []func() resource.Resour
 		NewAiModelResource,
 		NewAiBudgetResource,
 		NewVirtualApiKeyResource,
+		NewApiKeyResource,
 	}
 }
 
