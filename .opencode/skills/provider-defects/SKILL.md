@@ -1,6 +1,6 @@
 ---
 name: provider-defects
-description: Maintenance ledger of every recorded hole across the provider — `IdpPost`, `Error reading site`, `no replacement role found` delete guard, `responseHeaders` unmodeled, objects with no test file, AI-wave keep-known drift blind spots and unwired `List*` clients.
+description: Maintenance ledger of every recorded hole across the provider — `IdpPost`, `Error reading site`, `no replacement role found` delete guard, `responseHeaders` unmodeled, objects with no test file, AI-wave keep-known drift blind spots, unwired `List*` clients, and the concurrent site-create subnet-lock 500 flake.
 metadata:
   ledger: all pangolin_* objects
 ---
