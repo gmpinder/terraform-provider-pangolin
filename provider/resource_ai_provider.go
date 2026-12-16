@@ -176,7 +176,7 @@ func (r *aiProviderResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"upstream_url": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
-				MarkdownDescription: "The upstream URL of the AI provider. Known provider types resolve to the provider's default endpoint when unset.",
+				MarkdownDescription: "The upstream URL of the AI provider. Known provider types resolve to the provider's default endpoint when unset. A custom provider in target routing mode resolves to no URL: the server clears the stored value.",
 			},
 			"api_key": schema.StringAttribute{
 				Optional:            true,
@@ -382,7 +382,6 @@ func (r *aiProviderResource) Create(ctx context.Context, req resource.CreateRequ
 	body := &client.AiProviderCreate{
 		Name:                data.Name.ValueString(),
 		Type:                data.Type.ValueString(),
-		UpstreamURL:         data.UpstreamURL.ValueStringPointer(),
 		ApiKey:              data.ApiKey.ValueString(),
 		AuthType:            data.AuthType.ValueString(),
 		RoutingMode:         data.RoutingMode.ValueString(),
@@ -390,6 +389,15 @@ func (r *aiProviderResource) Create(ctx context.Context, req resource.CreateRequ
 		Headers:             headers,
 		SkipTlsVerification: data.SkipTlsVerification.ValueBoolPointer(),
 		Enabled:             data.Enabled.ValueBoolPointer(),
+	}
+	// upstream_url is Optional+Computed, so a config that omits it plans an
+	// unknown value, and ValueStringPointer turns unknown into a pointer to
+	// the empty string, which omitempty keeps and the server rejects as an
+	// invalid URL. A custom provider in target routing mode is not required
+	// to carry one, so omit the key for an unknown or null value and let the
+	// server resolve it, the same unknown guard the update body applies.
+	if !data.UpstreamURL.IsUnknown() && !data.UpstreamURL.IsNull() {
+		body.UpstreamURL = data.UpstreamURL.ValueStringPointer()
 	}
 
 	created, err := r.client.CreateAiProvider(ctx, data.OrgID.ValueString(), body)

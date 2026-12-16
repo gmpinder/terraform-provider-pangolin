@@ -68,7 +68,7 @@ resource "pangolin_ai_provider" "custom" {
 - `headers` (Attributes List) Extra HTTP headers the relay forwards to the upstream provider. Values are stored by the server encrypted but returned in plaintext on read, so they are marked sensitive. (see [below for nested schema](#nestedatt--headers))
 - `routing_mode` (String) How requests are routed (url or target). Only custom providers may use target.
 - `skip_tls_verification` (Boolean) Whether the relay skips TLS verification of the upstream provider. Defaults to false.
-- `upstream_url` (String) The upstream URL of the AI provider. Known provider types resolve to the provider's default endpoint when unset.
+- `upstream_url` (String) The upstream URL of the AI provider. Known provider types resolve to the provider's default endpoint when unset. A custom provider in target routing mode resolves to no URL: the server clears the stored value.
 
 ### Read-Only
 
