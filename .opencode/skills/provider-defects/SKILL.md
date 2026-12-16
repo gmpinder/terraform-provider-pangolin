@@ -33,6 +33,7 @@ Each object maps to a ledger section; read the section for its rows, evidence, a
 | `pangolin_ai_budget` | §AI budget |
 | `pangolin_virtual_api_key` | §Virtual API key |
 | `pangolin_api_key` | §API key |
+| `pangolin_ai_provider_target` | §AI provider target |
 | all | §Systemic |
 
 ## Before acting on a row
