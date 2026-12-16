@@ -492,37 +492,43 @@ func (r *targetResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 
-	target := &client.Target{
-		SiteID:          data.SiteID.ValueInt64Pointer(),
-		IP:              data.IP.ValueStringPointer(),
+	// The update body keeps the pre-TargetUpdate wire behavior: every field
+	// the plan leaves null omits its key and the server retains the stored
+	// value. Sending explicit nulls for removed optional attributes would
+	// change behavior and is tracked separately for this resource.
+	update := &client.TargetUpdate{
+		SiteID:          data.SiteID.ValueInt64(),
+		IP:              data.IP.ValueString(),
+		Method:          targetUpdateNullable(data.Method.ValueStringPointer()),
 		Port:            data.Port.ValueInt32Pointer(),
-		Method:          data.Method.ValueStringPointer(),
 		Enabled:         data.Enabled.ValueBoolPointer(),
-		Path:            data.Path.ValueStringPointer(),
-		PathMatchType:   data.PathMatchType.ValueStringPointer(),
-		RewritePath:     data.RewritePath.ValueStringPointer(),
-		RewritePathType: data.RewritePathType.ValueStringPointer(),
+		Path:            targetUpdateNullable(data.Path.ValueStringPointer()),
+		PathMatchType:   targetUpdateNullable(data.PathMatchType.ValueStringPointer()),
+		RewritePath:     targetUpdateNullable(data.RewritePath.ValueStringPointer()),
+		RewritePathType: targetUpdateNullable(data.RewritePathType.ValueStringPointer()),
 		Priority:        data.Priority.ValueInt32Pointer(),
 	}
 
 	if healthcheck != nil {
-		target.HCEnabled = healthcheck.Enabled.ValueBoolPointer()
-		target.HCPath = healthcheck.Path.ValueStringPointer()
-		target.HCScheme = healthcheck.Scheme.ValueStringPointer()
-		target.HCMode = healthcheck.Mode.ValueStringPointer()
-		target.HCHostname = healthcheck.Hostname.ValueStringPointer()
-		target.HCPort = healthcheck.Port.ValueInt32Pointer()
-		target.HCInterval = healthcheck.Interval.ValueInt32Pointer()
-		target.HCUnhealthyInterval = healthcheck.UnhealthyInterval.ValueInt32Pointer()
-		target.HCTimeout = healthcheck.Timeout.ValueInt32Pointer()
-		target.HCHeaders = hc_headers
-		target.HCFollowRedirects = healthcheck.FollowRedirects.ValueBoolPointer()
-		target.HCMethod = healthcheck.Method.ValueStringPointer()
-		target.HCStatus = healthcheck.Status.ValueInt32Pointer()
-		target.HCTlsServerName = healthcheck.TlsServerName.ValueStringPointer()
+		update.HCEnabled = healthcheck.Enabled.ValueBoolPointer()
+		update.HCPath = targetUpdateNullable(healthcheck.Path.ValueStringPointer())
+		update.HCScheme = targetUpdateNullable(healthcheck.Scheme.ValueStringPointer())
+		update.HCMode = targetUpdateNullable(healthcheck.Mode.ValueStringPointer())
+		update.HCHostname = targetUpdateNullable(healthcheck.Hostname.ValueStringPointer())
+		update.HCPort = targetUpdateNullable(healthcheck.Port.ValueInt32Pointer())
+		update.HCInterval = targetUpdateNullable(healthcheck.Interval.ValueInt32Pointer())
+		update.HCUnhealthyInterval = targetUpdateNullable(healthcheck.UnhealthyInterval.ValueInt32Pointer())
+		update.HCTimeout = targetUpdateNullable(healthcheck.Timeout.ValueInt32Pointer())
+		if len(hc_headers) > 0 {
+			update.HCHeaders = client.NewNullableList(hc_headers)
+		}
+		update.HCFollowRedirects = targetUpdateNullable(healthcheck.FollowRedirects.ValueBoolPointer())
+		update.HCMethod = targetUpdateNullable(healthcheck.Method.ValueStringPointer())
+		update.HCStatus = targetUpdateNullable(healthcheck.Status.ValueInt32Pointer())
+		update.HCTlsServerName = targetUpdateNullable(healthcheck.TlsServerName.ValueStringPointer())
 	}
 
-	_, err := r.client.UpdateTarget(ctx, state.ID.ValueInt64(), target)
+	_, err := r.client.UpdateTarget(ctx, state.ID.ValueInt64(), update)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating target", err.Error())
 		return
@@ -587,4 +593,15 @@ func extractNestedValues(
 		}
 	}
 	return healthcheck, hc_headers
+}
+
+// targetUpdateNullable wraps a plan value pointer for the three-state
+// TargetUpdate body, preserving the pre-TargetUpdate omitempty behavior: a
+// nil value omits the key and the server retains the stored value, a set
+// value writes it. It never sends an explicit null.
+func targetUpdateNullable[T any](value *T) *client.Nullable[T] {
+	if value == nil {
+		return nil
+	}
+	return &client.Nullable[T]{Value: *value}
 }
