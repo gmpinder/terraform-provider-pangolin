@@ -3,12 +3,12 @@
 page_title: "pangolin_api_key Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages an organization Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. Managing keys requires a root API token: every route in this family is root-key gated server-side. The plaintext api_key is handed out exactly once, at create. There is no update endpoint for the key itself, so changing name or org_id replaces the key; only actions updates in place, and when it changes, the apply POSTs the whole set and the server replaces the key's entire grant with it, so any id left out is revoked.
+  Manages an organization Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. Managing keys requires a root API token: every route in this family is root-key gated server-side. The api_key attribute holds the composite bearer token <apiKeyId>.<secret> the server authenticates Integration API requests with, and it is handed out exactly once, at create. There is no update endpoint for the key itself, so changing name or org_id replaces the key; only actions updates in place, and when it changes, the apply POSTs the whole set and the server replaces the key's entire grant with it, so any id left out is revoked.
 ---
 
 # pangolin_api_key (Resource)
 
-Manages an organization Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. Managing keys requires a root API token: every route in this family is root-key gated server-side. The plaintext `api_key` is handed out exactly once, at create. There is no update endpoint for the key itself, so changing `name` or `org_id` replaces the key; only `actions` updates in place, and when it changes, the apply POSTs the whole set and the server replaces the key's entire grant with it, so any id left out is revoked.
+Manages an organization Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. Managing keys requires a root API token: every route in this family is root-key gated server-side. The `api_key` attribute holds the composite bearer token `<apiKeyId>.<secret>` the server authenticates Integration API requests with, and it is handed out exactly once, at create. There is no update endpoint for the key itself, so changing `name` or `org_id` replaces the key; only `actions` updates in place, and when it changes, the apply POSTs the whole set and the server replaces the key's entire grant with it, so any id left out is revoked.
 
 ## Example Usage
 
@@ -21,12 +21,12 @@ resource "pangolin_api_key" "inert" {
   name   = "Deployment automation"
 }
 
-# The same kind of key with actions granted up front, so its plaintext token
-# can drive the granted endpoints through the Integration API. When `actions`
+# The same kind of key with actions granted up front, so its bearer token can
+# drive the granted endpoints through the Integration API — the bootstrap
+# example shows the two-provider pattern that consumes it. When `actions`
 # changes, the apply POSTs the whole set and the server replaces the key's
 # entire grant with it, so any id left out is revoked; the set must hold at
-# least one id. The plaintext token is handed out exactly once, at creation,
-# as the sensitive `api_key` attribute; no later read or import ever returns it.
+# least one id.
 resource "pangolin_api_key" "ai_gateway" {
   org_id = "your-org-id"
   name   = "AI gateway automation"
@@ -37,6 +37,54 @@ resource "pangolin_api_key" "ai_gateway" {
     "createAiModel",
     "listAiModels",
   ]
+}
+```
+
+```terraform
+# Bootstrap pattern: mint the Integration API key with a root token, then hand
+# its bearer token to a second provider configuration that performs the
+# day-two operations. Every key route is root-gated, so only a root token can
+# mint the key; the composite token the key hands out is the credential the
+# operations provider authenticates with afterwards.
+
+provider "pangolin" {
+  alias = "bootstrap"
+  # No token attribute: Configure falls back to PANGOLIN_TOKEN, which must be
+  # the server's ROOT token — every Integration API key route is root-gated,
+  # and this configuration only ever mints the key below.
+}
+
+resource "pangolin_api_key" "terraform" {
+  provider = pangolin.bootstrap
+  org_id   = "your-org-id"
+  name     = "Terraform automation"
+
+  actions = [
+    "createSite",
+    "getSite",
+    "deleteSite",
+  ]
+}
+
+provider "pangolin" {
+  # The token references a resource, so the very first run is a two-step
+  # bootstrap — the key does not exist yet, so this provider cannot authenticate
+  # during a full plan:
+  #   tofu apply -target=pangolin_api_key.terraform
+  #   tofu apply
+  # Every later run resolves the token from state. A full destroy is safe by
+  # the same dependency: the key is removed last, after every resource it
+  # authenticates.
+  token = pangolin_api_key.terraform.api_key
+}
+
+# Day-two operations run through the default provider above, authenticated by
+# the minted key instead of the root token. Creating a site needs createSite
+# (the pick-site-defaults lookup rides the same action); the resource's refresh
+# and destroy need getSite and deleteSite.
+resource "pangolin_site" "automation" {
+  org_id = "your-org-id"
+  name   = "automation-site"
 }
 ```
 
@@ -54,7 +102,7 @@ resource "pangolin_api_key" "ai_gateway" {
 
 ### Read-Only
 
-- `api_key` (String, Sensitive) The plaintext API key, the bearer credential for Integration API requests. It is handed out exactly once, at create: no later read, refresh, or import ever returns it, so state keeps the value create recorded and an imported key records it null.
+- `api_key` (String, Sensitive) The composite bearer token for Integration API requests, in the form `<apiKeyId>.<secret>`: the server splits the Bearer token on the dot and verifies the two halves separately, so neither half may contain one — the server's id and secret generators guarantee that. It is handed out exactly once, at create: no later read, refresh, or import ever returns it, so state keeps the value create recorded. An imported key records it null and therefore yields no usable bearer: consumers must mint a new key to authenticate with it.
 - `created_at` (String) The creation time of the key: the ISO-8601 string the server returns, for example 2026-12-15T05:12:17.820Z, not epoch milliseconds.
 - `id` (String) The ID of the Integration API key (the server's apiKeyId), assigned by the server. This is the identifier `terraform import` accepts.
 - `last_chars` (String) The last four characters of the plaintext key, as returned by the server. Useful for recognizing which plaintext belongs to a key without exposing it.
@@ -67,7 +115,8 @@ The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/c
 
 ```shell
 # Import an existing Integration API key by its apiKeyId (the id shown in the
-# dashboard and returned by the org key listing). The plaintext `api_key` is
-# never returned after creation, so an imported key records it as null.
+# dashboard and returned by the org key listing). The bearer token is never
+# returned after creation, so an imported key records `api_key` null and
+# yields no usable bearer: mint a new key for programmatic access instead.
 terraform import pangolin_api_key.example a1b2c3d4e5f6g7h8i
 ```

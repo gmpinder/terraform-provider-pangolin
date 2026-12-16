@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -30,8 +31,11 @@ type apiKeyResource struct {
 }
 
 // apiKeyResourceModel is one organization Integration API key. ApiKey holds
-// the plaintext the create response handed out, the only place it is ever
-// returned: Read keeps the stored value and an imported key records null.
+// the composite bearer token <apiKeyId>.<secret> the server authenticates
+// Integration API requests with, assembled at create from the response's two
+// halves — the only place both are ever handed out: Read keeps the stored
+// value, self-healing a pre-fix bare secret, and an imported key records
+// null.
 // Actions is Optional+Computed and the only mutable attribute: omitted at
 // create it settles to the empty set the server holds, and removing it from
 // an existing key's config is a no-op that keeps the stored grant, because
@@ -127,6 +131,23 @@ func listApiKeyActionIDs(ctx context.Context, c *client.Client, orgID string, ap
 	}
 }
 
+// normalizeApiKeyBearerToken normalizes a stored api_key value to the
+// composite bearer form "<apiKeyId>.<secret>": a bare secret — state recorded
+// before the provider stored the composite — gains the apiKeyId prefix, an
+// already-composite value passes through untouched, and an empty value (an
+// imported key records null) passes through empty. Pure string function: the
+// null-versus-unknown decision and the no-replacement consequence stay in
+// Read.
+func normalizeApiKeyBearerToken(apiKeyID string, stored string) string {
+	if stored == "" {
+		return ""
+	}
+	if strings.Contains(stored, ".") {
+		return stored
+	}
+	return client.ApiKeyBearerToken(apiKeyID, stored)
+}
+
 func (r *apiKeyResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_api_key"
 }
@@ -135,7 +156,7 @@ func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "Manages an organization Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. " +
 			"Managing keys requires a root API token: every route in this family is root-key gated server-side. " +
-			"The plaintext `api_key` is handed out exactly once, at create. " +
+			"The `api_key` attribute holds the composite bearer token `<apiKeyId>.<secret>` the server authenticates Integration API requests with, and it is handed out exactly once, at create. " +
 			"There is no update endpoint for the key itself, so changing `name` or `org_id` replaces the key; only `actions` updates in place, and when it changes, the apply POSTs the whole set and the server replaces the key's entire grant with it, so any id left out is revoked.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -174,7 +195,7 @@ func (r *apiKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"api_key": schema.StringAttribute{
 				Computed:            true,
 				Sensitive:           true,
-				MarkdownDescription: "The plaintext API key, the bearer credential for Integration API requests. It is handed out exactly once, at create: no later read, refresh, or import ever returns it, so state keeps the value create recorded and an imported key records it null.",
+				MarkdownDescription: "The composite bearer token for Integration API requests, in the form `<apiKeyId>.<secret>`: the server splits the Bearer token on the dot and verifies the two halves separately, so neither half may contain one — the server's id and secret generators guarantee that. It is handed out exactly once, at create: no later read, refresh, or import ever returns it, so state keeps the value create recorded. An imported key records it null and therefore yields no usable bearer: consumers must mint a new key to authenticate with it.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
@@ -257,9 +278,11 @@ func (r *apiKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 	}
 
 	data.ID = types.StringValue(created.ID)
-	// The create response is the only place the plaintext is ever handed out,
-	// and this is where it is recorded.
-	data.ApiKey = types.StringValue(created.Secret)
+	// The create response is the only place both halves of the composite
+	// bearer token are ever handed out, and this is where the composite
+	// "<apiKeyId>.<secret>" the server authenticates with is recorded; the
+	// bare secret half alone cannot authenticate.
+	data.ApiKey = types.StringValue(created.BearerToken())
 	data.LastChars = types.StringValue(created.LastChars)
 	data.CreatedAt = types.StringValue(created.CreatedAt)
 	// The API does not answer the grant at create. A configured set is already
@@ -346,11 +369,17 @@ func (r *apiKeyResource) Read(ctx context.Context, req resource.ReadRequest, res
 	}
 	data.Actions = actions
 
-	// The plaintext is never returned after create, so the stored value is
-	// kept across refreshes; a still-unknown value settles to null, the value
-	// an imported key records.
+	// The composite bearer is never returned after create, so the stored
+	// value is kept across refreshes: a still-unknown value settles to null,
+	// the value an imported key records. A known value is normalized to the
+	// composite "<apiKeyId>.<secret>" form, which self-heals state recorded
+	// before the provider stored the bare secret — the existing key keeps
+	// working, no replacement — while an already-composite value passes
+	// through untouched.
 	if data.ApiKey.IsUnknown() {
 		data.ApiKey = types.StringNull()
+	} else if !data.ApiKey.IsNull() {
+		data.ApiKey = types.StringValue(normalizeApiKeyBearerToken(data.ID.ValueString(), data.ApiKey.ValueString()))
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -431,8 +460,9 @@ func (r *apiKeyResource) ImportState(ctx context.Context, req resource.ImportSta
 	// passes straight into the String id attribute. The passthrough leaves
 	// org_id null, so Read discovers the organization by scanning the org
 	// listings and fills the rest from the key listing and the actions
-	// listing; api_key stays null because no endpoint returns the plaintext
-	// after create.
+	// listing; api_key stays null because no endpoint returns the composite
+	// bearer after create, so an imported key yields no usable bearer and
+	// consumers must mint a new key to authenticate with it.
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 

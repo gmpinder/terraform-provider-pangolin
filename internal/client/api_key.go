@@ -19,8 +19,14 @@ import (
 // Secret is the plaintext key — the wire field is apiKey — and is returned
 // ONLY by the create call (createOrgApiKey.ts:121-128); the server stores a
 // hash alone (createOrgApiKey.ts:101) and no other endpoint ever returns it,
-// so callers must persist it at create time. CreatedAt is an ISO-8601 string
-// (moment().toISOString(), createOrgApiKey.ts:103, e.g.
+// so callers must persist it at create time. It is only the secret half of
+// the composite bearer token <apiKeyId>.<secret> the Integration API
+// authenticates with: the server splits the Bearer token on "." and
+// argon2-verifies the second half against the stored hash
+// (server/middlewares/integration/verifyApiKey.ts:24-46,
+// server/auth/password.ts:3-14), so the bare Secret
+// alone cannot authenticate — pair it with ID via BearerToken. CreatedAt is
+// an ISO-8601 string (moment().toISOString(), createOrgApiKey.ts:103, e.g.
 // "2026-12-15T05:12:17.820Z"), not the epoch milliseconds VirtualApiKey uses.
 // There is no update endpoint for the key itself: name is immutable and only
 // the granted actions are mutable (SetApiKeyActions). A newly created key
@@ -33,6 +39,34 @@ type ApiKey struct {
 	LastChars string `json:"lastChars,omitempty"`
 	Secret    string `json:"apiKey,omitempty"`
 	CreatedAt string `json:"createdAt,omitempty"`
+}
+
+// BearerToken returns the composite bearer token the Integration API
+// authenticates with: ID + "." + Secret, i.e. "<apiKeyId>.<secret>". The
+// server splits the Bearer token on "." — looking the first half up as
+// apiKeys.apiKeyId and argon2-verifying the second half against apiKeyHash,
+// answering 401 "Invalid API key" on either miss
+// (server/middlewares/integration/verifyApiKey.ts:24-46,
+// server/auth/password.ts:3-14) — so the bare
+// Secret alone cannot authenticate. Only the create response ever hands out
+// both halves (createOrgApiKey.ts:121-128); list items carry ID but never
+// Secret (openapi.yaml:30261-30281), so calling this on a listed key yields
+// an unusable token. Neither half can contain the separator: the id is
+// generateId(15) over the alphabet a-z0-9 and the secret is
+// generateIdFromEntropySize(25), base32 lowercase without padding
+// (createOrgApiKey.ts:99-100, server/auth/sessions/app.ts:220-228).
+func (k ApiKey) BearerToken() string {
+	return ApiKeyBearerToken(k.ID, k.Secret)
+}
+
+// ApiKeyBearerToken assembles the composite bearer token <apiKeyId>.<secret>
+// from the two halves the server generates and returns separately
+// (createOrgApiKey.ts:99-100, :121-128). This is the single definition of
+// the wire format; ApiKey.BearerToken is the convenience method for a key
+// carrying both halves, and callers holding only the id and a bare secret
+// (e.g. normalizing a stored credential) use this directly.
+func ApiKeyBearerToken(apiKeyID, secret string) string {
+	return apiKeyID + "." + secret
 }
 
 // ApiKeyCreate is the request body for PUT /org/{orgId}/api-key
@@ -92,7 +126,10 @@ func (opts *ApiKeyListOptions) query() string {
 // key object, with no wrapper. The server answers 201 (HttpCode.CREATED,
 // createOrgApiKey.ts:132, sent via server/lib/response.ts:8) although
 // openapi.yaml:30339 records 200; doRequest accepts either. Secret carries
-// the plaintext key and no other endpoint ever returns it again.
+// the plaintext key and no other endpoint ever returns it again, so the
+// create response is the only place both halves of the composite bearer
+// token <apiKeyId>.<secret> are ever handed out — assemble the credential
+// that can authenticate with BearerToken (or ApiKeyBearerToken).
 func (c *Client) CreateApiKey(ctx context.Context, orgID string, body *ApiKeyCreate) (*ApiKey, error) {
 	path := fmt.Sprintf("/org/%s/api-key", orgID)
 	data, err := c.doRequest(ctx, "PUT", path, body)

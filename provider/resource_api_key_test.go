@@ -71,9 +71,13 @@ func TestAccApiKey_Basic(t *testing.T) {
 					statecheck.ExpectKnownValue("pangolin_api_key.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 					statecheck.ExpectKnownValue("pangolin_api_key.test", tfjsonpath.New("actions"), knownvalue.SetSizeExact(0)),
 					// The plaintext is handed out exactly once, at create;
-					// no later read returns it.
+					// no later read returns it. What create records is the
+					// composite bearer "<apiKeyId>.<secret>" the server
+					// authenticates with: exactly one dot, and the part
+					// before it equals the resource id.
 					statecheck.ExpectKnownValue("pangolin_api_key.test", tfjsonpath.New("api_key"), knownvalue.NotNull()),
 					statecheck.ExpectSensitiveValue("pangolin_api_key.test", tfjsonpath.New("api_key")),
+					testAccCheckApiKeyCompositeBearer("pangolin_api_key.test"),
 					// last_chars carries the plaintext's last four characters.
 					statecheck.ExpectKnownValue("pangolin_api_key.test", tfjsonpath.New("last_chars"), knownvalue.StringRegexp(regexp.MustCompile(`^.{4}$`))),
 					// created_at is the ISO-8601 string the API returns, not
