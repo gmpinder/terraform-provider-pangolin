@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -27,6 +28,7 @@ import (
 var _ resource.Resource = &siteResourceResource{}
 var _ resource.ResourceWithImportState = &siteResourceResource{}
 var _ resource.ResourceWithUpgradeState = &siteResourceResource{}
+var _ resource.ResourceWithModifyPlan = &siteResourceResource{}
 var schemaV0 = schema.Schema{
 	MarkdownDescription: "Manages a site resource (Host or CIDR mode).",
 	Attributes: map[string]schema.Attribute{
@@ -182,22 +184,52 @@ var schemaV1 = schema.Schema{
 		},
 		"mode": schema.StringAttribute{
 			Required:            true,
-			MarkdownDescription: "The mode of the resource (host or cidr).",
+			MarkdownDescription: "The mode of the resource (host, cidr, or inference).",
 			Validators: []validator.String{
-				stringvalidator.OneOf("host", "cidr"),
+				stringvalidator.OneOf("host", "cidr", "inference"),
 			},
 		},
 		"site_ids": schema.ListAttribute{
 			ElementType:         types.Int64Type,
-			Required:            true,
-			MarkdownDescription: "The ID of the site.",
+			Optional:            true,
+			MarkdownDescription: "The IDs of the sites the resource attaches to. Required when `mode` is `host` or `cidr`; inference-mode resources carry none.",
 			PlanModifiers: []planmodifier.List{
 				listplanmodifier.RequiresReplace(),
 			},
 		},
 		"destination": schema.StringAttribute{
-			Required:            true,
-			MarkdownDescription: "The destination address or CIDR.",
+			Optional:            true,
+			MarkdownDescription: "The destination address or CIDR. Required when `mode` is `host` or `cidr`; inference-mode resources carry none.",
+		},
+		"ai_providers": schema.SetNestedAttribute{
+			Optional:            true,
+			MarkdownDescription: "AI provider attachments for this site resource. Only valid when `mode` is `inference`; the server rejects attachments on any other mode with \"AI providers can only be attached to inference-mode resources\". This is a set: entry order in config carries no meaning, and the server's list endpoints return attachments in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. Each entry attaches one AI provider, and the whole set is replaced on every change with a single set call. Entries must carry unique `provider_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every attachment. A listed provider must exist in the site resource's organization and be enabled, else the server answers \"One or more AI providers were not found in this organization\" or \"AI provider with ID %d is disabled\". Omitted `access_mode` and `enabled` land in state as the server-normalized defaults `inherit` and `true`.",
+			NestedObject: schema.NestedAttributeObject{
+				Attributes: map[string]schema.Attribute{
+					"provider_id": schema.Int64Attribute{
+						Required:            true,
+						MarkdownDescription: "The ID of the AI provider to attach. Must be a positive integer naming an AI provider in the site resource's organization; the provider must itself be enabled, else the server answers \"One or more AI providers were not found in this organization\" or \"AI provider with ID %d is disabled\".",
+						Validators: []validator.Int64{
+							int64validator.AtLeast(1),
+						},
+					},
+					"access_mode": schema.StringAttribute{
+						Optional:            true,
+						Computed:            true,
+						Default:             stringdefault.StaticString(resourceAiProviderDefaultAccessMode),
+						MarkdownDescription: "How the attachment consumes model lists. `inherit` uses the provider's own allow/block model lists; `select` uses a curated model selection. Defaults to `inherit`.",
+						Validators: []validator.String{
+							stringvalidator.OneOf("inherit", "select"),
+						},
+					},
+					"enabled": schema.BoolAttribute{
+						Optional:            true,
+						Computed:            true,
+						Default:             booldefault.StaticBool(resourceAiProviderDefaultEnabled),
+						MarkdownDescription: "Whether this attachment is active. Defaults to `true`. This is the attachment's own flag, independent of the AI provider's enabled state.",
+					},
+				},
+			},
 		},
 		"enabled": schema.BoolAttribute{
 			Optional:            true,
@@ -246,7 +278,7 @@ var schemaV1 = schema.Schema{
 			Optional:            true,
 			Computed:            true,
 			Default:             stringdefault.StaticString(""),
-			MarkdownDescription: "The TCP port range allowed (e.g., '80,443' or '*'). Defaults to blocking traffic.",
+			MarkdownDescription: "The TCP port range allowed (e.g., '80,443' or '*'). Defaults to blocking traffic. In `inference` mode the server forces this to '443,80' on both create and update, so a config that omits the field converges to that forced value while a config that sets it explicitly is sent as-is and drifts from the server's forced value; that drift is the server's arbitration, not a provider bug.",
 			Validators: []validator.String{
 				stringvalidator.RegexMatches(
 					regexp.MustCompile(`^(?:(?:[0-9-]+,?)+|\*)$`),
@@ -270,7 +302,7 @@ var schemaV1 = schema.Schema{
 			Optional:            true,
 			Computed:            true,
 			Default:             booldefault.StaticBool(false),
-			MarkdownDescription: "Whether to disable ICMP for this resource.",
+			MarkdownDescription: "Whether to disable ICMP for this resource. In `inference` mode the server forces this to `true` on both create and update, so a config that omits the field converges to that forced value while a config that sets it explicitly is sent as-is and drifts from the server's forced value; that drift is the server's arbitration, not a provider bug.",
 		},
 	},
 }
@@ -317,6 +349,7 @@ type siteResourceResourceModelV1 struct {
 	TCPPortRangeString types.String `tfsdk:"tcp_port_range_string"`
 	UDPPortRangeString types.String `tfsdk:"udp_port_range_string"`
 	DisableIcmp        types.Bool   `tfsdk:"disable_icmp"`
+	AiProviders        types.Set    `tfsdk:"ai_providers"`
 }
 
 func (r *siteResourceResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -364,7 +397,9 @@ func (r *siteResourceResource) Create(ctx context.Context, req resource.CreateRe
 		ClientIDs:          make([]int64, 0),
 	}
 
-	resp.Diagnostics.Append(data.SiteIDs.ElementsAs(ctx, &res.SiteIDs, false)...)
+	if !data.SiteIDs.IsUnknown() && !data.SiteIDs.IsNull() {
+		resp.Diagnostics.Append(data.SiteIDs.ElementsAs(ctx, &res.SiteIDs, false)...)
+	}
 
 	if !data.UserIDs.IsUnknown() {
 		resp.Diagnostics.Append(data.UserIDs.ElementsAs(ctx, &res.UserIDs, false)...)
@@ -402,6 +437,22 @@ func (r *siteResourceResource) Create(ctx context.Context, req resource.CreateRe
 	clients, diags := types.ListValueFrom(ctx, types.Int64Type, res.ClientIDs)
 	resp.Diagnostics.Append(diags...)
 	data.ClientIDs = clients
+
+	// AI gateway attachments ride the set endpoint exclusively: the create
+	// body's aiProviders key is create-only and the update body is a strict
+	// object without it, so a single write path keeps create and update
+	// convergent. A failure adds a diagnostic but does not abort the create;
+	// the resource lands in state and the next apply's refresh and plan
+	// reconcile any residue.
+	if !data.AiProviders.IsNull() {
+		attachments, ad := resourceAiProviderAttachments(ctx, data.AiProviders)
+		resp.Diagnostics.Append(ad...)
+		if !ad.HasError() {
+			if err := r.client.SetSiteResourceAiProviders(ctx, *created.ID, attachments); err != nil {
+				resp.Diagnostics.AddError("error setting AI providers", err.Error())
+			}
+		}
+	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -451,10 +502,22 @@ func (r *siteResourceResource) Read(ctx context.Context, req resource.ReadReques
 	data.UDPPortRangeString = types.StringPointerValue(res.UDPPortRangeString)
 	data.DisableIcmp = types.BoolPointerValue(res.DisableIcmp)
 
-	siteIds, diags := types.ListValueFrom(ctx, types.Int64Type, res.SiteIDs)
-	resp.Diagnostics.Append(diags...)
-
-	data.SiteIDs = siteIds
+	// site_ids is state-aware on the empty side: inference resources come
+	// back from the server with an empty siteIds, and a config that omits
+	// site_ids converges to null while an explicit `site_ids = []` converges
+	// to []. host/cidr resources always carry their sites, so the non-empty
+	// branch renders them verbatim.
+	if len(res.SiteIDs) == 0 {
+		if !data.SiteIDs.IsNull() && !data.SiteIDs.IsUnknown() {
+			data.SiteIDs = types.ListValueMust(types.Int64Type, []attr.Value{})
+		} else {
+			data.SiteIDs = types.ListNull(types.Int64Type)
+		}
+	} else {
+		siteIDs, diags := types.ListValueFrom(ctx, types.Int64Type, res.SiteIDs)
+		resp.Diagnostics.Append(diags...)
+		data.SiteIDs = siteIDs
+	}
 
 	roleIDs, err := r.client.GetSiteResourceRoles(ctx, data.ID.ValueInt64())
 
@@ -485,6 +548,24 @@ func (r *siteResourceResource) Read(ctx context.Context, req resource.ReadReques
 		data.ClientIDs = clients
 	}
 
+	// Propagate the API's AI provider attachments into the model. ai_providers
+	// is config-only (Optional, not Computed), so the empty-API rendering is
+	// state-aware: an explicit `ai_providers = []` stays [] and an omitted or
+	// removed config converges to null. The list endpoint has no
+	// inference-mode check, so a non-inference site resource lists as empty
+	// and, against a null prior state, renders null — no drift.
+	aiProviders, err := r.client.ListSiteResourceAiProviders(ctx, data.ID.ValueInt64())
+	if err != nil {
+		resp.Diagnostics.AddError("error reading AI providers", err.Error())
+	} else {
+		providersList, diags := resourceAiProvidersList(ctx, aiProviders, data.AiProviders)
+		if diags.HasError() {
+			resp.Diagnostics.Append(diags...)
+		} else {
+			data.AiProviders = providersList
+		}
+	}
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -500,6 +581,7 @@ func (r *siteResourceResource) Update(ctx context.Context, req resource.UpdateRe
 	res := &client.SiteResource{
 		Name:               data.Name.ValueStringPointer(),
 		Mode:               data.Mode.ValueStringPointer(),
+		SiteIDs:            make([]int64, 0),
 		Destination:        data.Destination.ValueStringPointer(),
 		Enabled:            data.Enabled.ValueBoolPointer(),
 		TCPPortRangeString: data.TCPPortRangeString.ValueStringPointer(),
@@ -512,7 +594,9 @@ func (r *siteResourceResource) Update(ctx context.Context, req resource.UpdateRe
 		res.Alias = &s
 	}
 
-	resp.Diagnostics.Append(data.SiteIDs.ElementsAs(ctx, &res.SiteIDs, false)...)
+	if !data.SiteIDs.IsUnknown() && !data.SiteIDs.IsNull() {
+		resp.Diagnostics.Append(data.SiteIDs.ElementsAs(ctx, &res.SiteIDs, false)...)
+	}
 	resp.Diagnostics.Append(data.UserIDs.ElementsAs(ctx, &res.UserIDs, false)...)
 	resp.Diagnostics.Append(data.RoleIDs.ElementsAs(ctx, &res.RoleIDs, false)...)
 	resp.Diagnostics.Append(data.ClientIDs.ElementsAs(ctx, &res.ClientIDs, false)...)
@@ -527,9 +611,142 @@ func (r *siteResourceResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
+	// AI gateway attachments are written through the set endpoint exclusively:
+	// the update body is a strict object with no aiProviders key
+	// (updateSiteResource.ts:45,97). Write only when the planned list differs
+	// from the prior state; an emptied or removed attribute still POSTs the
+	// empty list so the server clears it. A write failure adds a diagnostic
+	// and returns without updating state, so the next refresh reconciles
+	// against the server.
+	if !data.AiProviders.Equal(state.AiProviders) {
+		attachments, ad := resourceAiProviderAttachments(ctx, data.AiProviders)
+		resp.Diagnostics.Append(ad...)
+		if ad.HasError() {
+			return
+		}
+		if err := r.client.SetSiteResourceAiProviders(ctx, state.ID.ValueInt64(), attachments); err != nil {
+			resp.Diagnostics.AddError("error updating AI providers", err.Error())
+			return
+		}
+	}
+
 	data.ID = state.ID
 	data.NiceID = state.NiceID
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+// ModifyPlan enforces the mode-conditional requirements at plan time, so a
+// misconfigured host/cidr resource is rejected fail-fast before any API call:
+// a host or cidr site resource must carry site_ids and destination, while an
+// inference resource carries neither. Inference mode imposes no requirement on
+// either attribute; passing them through is allowed and the server is the
+// arbiter. For inference mode it also forces the port controls the server
+// overrides anyway, so a config that omits them converges instead of diffing
+// forever (see coerceInferencePortControls). Every mode also gets its planned
+// ai_providers re-derived from the raw config, working around the framework
+// defaults walk mis-addressing set elements (hashicorp/
+// terraform-plugin-framework#783; see resourceAiProvidersPlan). Destroy
+// planning carries a null planned new state and is skipped.
+func (r *siteResourceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var plan siteResourceResourceModelV1
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	var config siteResourceResourceModelV1
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// The rebuild runs before the mode branches so every mode gets the
+	// config's explicit nested values; ai_providers is only meaningful for
+	// inference, but a non-inference config carrying one plans it verbatim
+	// either way.
+	changed := false
+	aiProviders, diags := resourceAiProvidersPlan(ctx, config.AiProviders, plan.AiProviders)
+	resp.Diagnostics.Append(diags...)
+	if !diags.HasError() && !aiProviders.Equal(plan.AiProviders) {
+		plan.AiProviders = aiProviders
+		changed = true
+	}
+
+	mode := plan.Mode.ValueString()
+	switch mode {
+	case "inference":
+		if r.coerceInferencePortControls(&config, &plan) {
+			changed = true
+		}
+	case "host", "cidr":
+		if plan.SiteIDs.IsNull() {
+			resp.Diagnostics.AddError(
+				"Invalid site resource configuration",
+				"site_ids is required when mode is \"host\" or \"cidr\". Inference-mode resources carry no site_ids; host and cidr resources must attach to at least one site.",
+			)
+		}
+
+		if plan.Destination.IsNull() {
+			resp.Diagnostics.AddError(
+				"Invalid site resource configuration",
+				"destination is required when mode is \"host\" or \"cidr\". Inference-mode resources carry no destination; host and cidr resources must name a destination address or CIDR.",
+			)
+		}
+	}
+
+	if changed {
+		resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+	}
+}
+
+// inferenceTCPPortRangeString and inferenceDisableIcmp are the values the
+// Pangolin server forces for inference-mode site resources. It overrides them
+// on both the create path (createSiteResource.ts:590-592, :612-623) and the
+// update path (updateSiteResource.ts:584-586, :608-616), setting
+// tcpPortRangeString to "443,80" and disableIcmp to true regardless of what
+// the client sent, so a config cannot express the converged values itself.
+const (
+	inferenceTCPPortRangeString = "443,80"
+	inferenceDisableIcmp        = true
+)
+
+// coerceInferencePortControls forces the planned tcp_port_range_string and
+// disable_icmp to the values the server mandates for inference-mode site
+// resources, but only when the config omits them. Without it an inference
+// config that leaves the two fields out can never converge: Read reflects the
+// server-forced values ("443,80", true) while a plan left at the schema
+// defaults ("", false) diffs against that state on every refresh. Setting the
+// planned values to the server-forced ones makes planned == state, so the plan
+// comes up empty. The "omitted" signal is the config value's nullness, not the
+// planned value's.
+// By the time ModifyPlan runs the framework has already applied the schema
+// defaults to the plan — TransformDefaults (server_planresourcechange.go
+// :155-177) runs before the schema plan modifiers and the resource ModifyPlan
+// (:313-372) — so an omitted tcp_port_range_string is already "" and an omitted
+// disable_icmp is already false in req.Plan. A plan-side IsNull() check would
+// therefore never fire, and ""/false cannot tell "omitted" apart from
+// "explicitly set to the default". The config still holds the raw values, where
+// an omitted attribute is null, so checking there is robust to however the
+// planned side renders (null or "") and it leaves explicitly-set values
+// untouched: the server coerces those anyway, so an explicit non-coerced value
+// drifts from the forced state, and that drift is the server's arbitration
+// rather than a provider bug.
+// It reports whether it changed the plan; the caller writes the plan.
+func (r *siteResourceResource) coerceInferencePortControls(config, plan *siteResourceResourceModelV1) bool {
+	changed := false
+	if config.TCPPortRangeString.IsNull() {
+		plan.TCPPortRangeString = types.StringValue(inferenceTCPPortRangeString)
+		changed = true
+	}
+	if config.DisableIcmp.IsNull() {
+		plan.DisableIcmp = types.BoolValue(inferenceDisableIcmp)
+		changed = true
+	}
+	return changed
 }
 
 func (r *siteResourceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -607,6 +824,7 @@ func (r *siteResourceResource) UpgradeState(ctx context.Context) map[int64]resou
 					TCPPortRangeString: priorStateData.TCPPortRangeString,
 					UDPPortRangeString: priorStateData.UDPPortRangeString,
 					DisableIcmp:        priorStateData.DisableIcmp,
+					AiProviders:        types.SetNull(resourceAiProviderObjectType),
 				}
 
 				resp.Diagnostics.Append(resp.State.Set(ctx, upgradedStateData)...)

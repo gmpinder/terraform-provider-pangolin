@@ -82,6 +82,17 @@ func (c *Client) ListResourceAiProviders(ctx context.Context, resourceID int64) 
 //   - Duplicate providerIds are not an error: normalizeAttachments keeps the
 //     last entry per provider (aiInferenceResource.ts:80-100).
 //
+// Why this is the only write path that honors access_mode/enabled: the
+// create body for resources (PUT /org/{orgId}/resource) DOES accept an
+// aiProviders array, but the server coerces every entry to accessMode
+// "inherit" and enabled true — "A new resource has no model selections yet,
+// so providers always start in inherit mode; select can be enabled
+// afterwards" (createResource.ts:372-384) — so create-time attachments can
+// never produce select/disabled state. The update body is a strict object
+// with no aiProviders key, so this set endpoint is the only way to write
+// real accessMode/enabled values, which is why the provider always sets the
+// whole list here.
+//
 // The response data is empty; re-list with ListResourceAiProviders to read
 // back the settled state.
 func (c *Client) SetResourceAiProviders(ctx context.Context, resourceID int64, attachments []ResourceAiProviderAttachment) error {
@@ -92,56 +103,6 @@ func (c *Client) SetResourceAiProviders(ctx context.Context, resourceID int64, a
 	body := struct {
 		Providers []ResourceAiProviderAttachment `json:"providers"`
 	}{Providers: attachments}
-	_, err := c.doRequest(ctx, "POST", path, body)
-	return err
-}
-
-// AddResourceAiProvider issues POST /resource/{resourceId}/ai-providers/add
-// (openapi.yaml:15013-15069, 201) with body {providerId} and attaches, or
-// re-attaches, that ONE provider: the handler rewrites the whole list around
-// it, keeping every other attachment's accessMode/enabled but forcing the
-// target provider to accessMode "inherit" and enabled true
-// (addAiProviderToResource.ts:104-118). It therefore cannot express a select
-// attachment or enabled=false — a caller needing those must use
-// SetResourceAiProviders read-modify-write instead. The shipped
-// pangolin_resource_ai_provider resource does exactly that (add cannot
-// express access_mode/enabled); this method mirrors the API surface for
-// parity and is deliberately unwired (a provider-defects ledger row records
-// the gap).
-//
-// The same 404/400 validations as SetResourceAiProviders apply (missing
-// resource 404 "Resource not found"; non-inference resource 400 "AI providers
-// can only be attached to inference-mode resources"; unknown or disabled
-// provider 400, resolveProviderAttachments runs with requireAtLeastOne: true
-// but the rewritten list always holds at least the added provider). The
-// response data is empty.
-func (c *Client) AddResourceAiProvider(ctx context.Context, resourceID int64, providerID int) error {
-	path := fmt.Sprintf("/resource/%d/ai-providers/add", resourceID)
-	body := struct {
-		ProviderID int `json:"providerId"`
-	}{ProviderID: providerID}
-	_, err := c.doRequest(ctx, "POST", path, body)
-	return err
-}
-
-// RemoveResourceAiProvider issues POST /resource/{resourceId}/ai-providers/
-// remove (openapi.yaml:15070-15125, 200) with body {providerId} and removes
-// that one attachment. An absent attachment yields a NotFoundError
-// ("AI provider is not attached to this resource",
-// removeAiProviderFromResource.ts:104-113), which doRequest maps to a
-// NotFoundError, so an already-gone attachment is treated as deleted.
-//
-// Spec drift to note: the endpoint description says "At least one provider
-// must remain", but the handler calls resolveProviderAttachments with
-// requireAtLeastOne: false (removeAiProviderFromResource.ts:123-127), so the
-// last attachment CAN be removed and the resource left with none. The non-
-// inference and unknown/disabled-provider 400s of SetResourceAiProviders also
-// apply to the remaining list. The response data is empty.
-func (c *Client) RemoveResourceAiProvider(ctx context.Context, resourceID int64, providerID int) error {
-	path := fmt.Sprintf("/resource/%d/ai-providers/remove", resourceID)
-	body := struct {
-		ProviderID int `json:"providerId"`
-	}{ProviderID: providerID}
 	_, err := c.doRequest(ctx, "POST", path, body)
 	return err
 }

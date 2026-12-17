@@ -35,6 +35,116 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# Model selection for an inference resource, declared as a list attribute.
+# Each entry is {model_id, list_type}; list_type is pinned by the model's
+# provider-catalog entry (the server rejects a mismatch), so the catalog
+# model and the selection must agree. Selecting models requires at least one
+# attached provider in select mode — the ai_providers entry below carries it,
+# and because both attributes live on the same resource the implementation
+# orders the attachment write ahead of the model write; no depends_on is
+# needed. The whole selection is written in one set-endpoint call.
+resource "pangolin_resource" "with_models" {
+  org_id    = "your-org-id"
+  name      = "Models Example"
+  mode      = "inference"
+  subdomain = "models-example"
+  domain_id = "your-domain-id"
+
+  ai_providers = [
+    {
+      provider_id = pangolin_ai_provider.models.id
+      access_mode = "select"
+    },
+  ]
+
+  ai_models = [
+    {
+      model_id  = pangolin_ai_model.models_allowed.id
+      list_type = "allow"
+    },
+    {
+      model_id  = pangolin_ai_model.models_denied.id
+      list_type = "block"
+    },
+  ]
+}
+
+resource "pangolin_ai_model" "models_allowed" {
+  provider_id = pangolin_ai_provider.models.id
+  model_key   = "gpt-4o"
+  name        = "GPT-4o"
+  list_type   = "allow"
+}
+
+resource "pangolin_ai_model" "models_denied" {
+  provider_id = pangolin_ai_provider.models.id
+  model_key   = "o1"
+  name        = "o1"
+  list_type   = "block"
+}
+
+resource "pangolin_ai_provider" "models" {
+  org_id  = "your-org-id"
+  name    = "Models provider"
+  type    = "openai"
+  api_key = "sk-..."
+}
+```
+
+```terraform
+# AI provider attachments on an inference resource, declared as a list
+# attribute. Each entry is {provider_id, access_mode, enabled}: inherit uses
+# the provider's own allow/block model lists, select uses the resource's own
+# ai_models selection, and enabled = false stores the attachment without
+# serving it. The whole list is written in one set-endpoint call, so entries
+# need no depends_on serialization between them — but the providers must
+# exist and be enabled in the same org, and the resource must be inference
+# mode.
+resource "pangolin_resource" "with_providers" {
+  org_id    = "your-org-id"
+  name      = "Providers Example"
+  mode      = "inference"
+  subdomain = "providers-example"
+  domain_id = "your-domain-id"
+
+  ai_providers = [
+    {
+      provider_id = pangolin_ai_provider.providers_inherit.id
+    },
+    {
+      provider_id = pangolin_ai_provider.providers_select.id
+      access_mode = "select"
+    },
+    {
+      provider_id = pangolin_ai_provider.providers_disabled.id
+      enabled     = false
+    },
+  ]
+}
+
+resource "pangolin_ai_provider" "providers_inherit" {
+  org_id  = "your-org-id"
+  name    = "Inherit provider"
+  type    = "openai"
+  api_key = "sk-..."
+}
+
+resource "pangolin_ai_provider" "providers_select" {
+  org_id  = "your-org-id"
+  name    = "Select provider"
+  type    = "openai"
+  api_key = "sk-..."
+}
+
+resource "pangolin_ai_provider" "providers_disabled" {
+  org_id  = "your-org-id"
+  name    = "Disabled provider"
+  type    = "openai"
+  api_key = "sk-..."
+}
+```
+
+```terraform
 # Raw TCP proxy resource: forwards to `proxy_port` instead of serving an app.
 resource "pangolin_resource" "example" {
   org_id                 = "your-org-id"
@@ -100,6 +210,8 @@ resource "pangolin_resource" "example" {
 
 ### Optional
 
+- `ai_models` (Attributes Set) AI model selections for this resource. Only valid when `mode` is `inference` and at least one `ai_providers` entry uses `access_mode = "select"`; the server rejects model lists otherwise with "AI model lists are only supported on inference-mode resources" or "Set at least one attached AI provider to select mode before managing model lists", and it enforces that select-mode requirement even for an empty list. This is a set: entry order in config carries no meaning, and the server's list endpoints return selections in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. The whole set is replaced on every change with a single set call. Entries must carry unique `model_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every selection. Each `list_type` is pinned by the model's provider-catalog entry: a mismatch is rejected with "Model %d must use listType ... to match the provider catalog entry". (see [below for nested schema](#nestedatt--ai_models))
+- `ai_providers` (Attributes Set) AI provider attachments for this resource. Only valid when `mode` is `inference`; the server rejects attachments on any other mode with "AI providers can only be attached to inference-mode resources". This is a set: entry order in config carries no meaning, and the server's list endpoints return attachments in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. Each entry attaches one AI provider, and the whole set is replaced on every change with a single set call, so entries need no `depends_on` between them. Entries must carry unique `provider_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every attachment. A listed provider must exist in the resource's organization and be enabled, else the server answers "One or more AI providers were not found in this organization" or "AI provider with ID %d is disabled". Omitted `access_mode` and `enabled` land in state as the server-normalized defaults `inherit` and `true`. (see [below for nested schema](#nestedatt--ai_providers))
 - `apply_rules` (Boolean) Apply block list rules.
 - `block_access` (Boolean) Block access to the resource.
 - `domain_id` (String) The ID of the domain. Requires `mode` to be an HTTP mode.
@@ -124,6 +236,28 @@ resource "pangolin_resource" "example" {
 ### Read-Only
 
 - `id` (Number) The ID of the resource.
+
+<a id="nestedatt--ai_models"></a>
+### Nested Schema for `ai_models`
+
+Required:
+
+- `list_type` (String) Which of the owning provider's model lists the selection applies to: `allow` or `block`. Must match the model's provider-catalog entry, else the server answers "Model %d must use listType ... to match the provider catalog entry".
+- `model_id` (Number) The ID of the AI model to select. Must be a positive integer naming a catalog model on a `select`-mode AI provider attached to this resource.
+
+
+<a id="nestedatt--ai_providers"></a>
+### Nested Schema for `ai_providers`
+
+Required:
+
+- `provider_id` (Number) The ID of the AI provider to attach. Must be a positive integer naming an AI provider in the resource's organization; the provider must itself be enabled, else the server answers "One or more AI providers were not found in this organization" or "AI provider with ID %d is disabled".
+
+Optional:
+
+- `access_mode` (String) How the attachment consumes model lists. `inherit` uses the provider's own allow/block model lists; `select` uses the models chosen on this resource through `ai_models`, and managing model lists requires at least one `select`-mode attachment. Defaults to `inherit`.
+- `enabled` (Boolean) Whether this attachment is active. Defaults to `true`. This is the attachment's own flag, independent of the AI provider's enabled state.
+
 
 <a id="nestedatt--headers"></a>
 ### Nested Schema for `headers`

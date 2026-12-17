@@ -9,6 +9,7 @@ import (
 	"github.com/gmpinder/terraform-provider-pangolin/internal/client"
 	"github.com/hashicorp/terraform-plugin-framework-validators/boolvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int32validator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -23,6 +24,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -32,6 +34,7 @@ import (
 var _ resource.Resource = &resourceResource{}
 var _ resource.ResourceWithImportState = &resourceResource{}
 var _ resource.ResourceWithUpgradeState = &resourceResource{}
+var _ resource.ResourceWithModifyPlan = &resourceResource{}
 
 func NewResourceResource() resource.Resource {
 	return &resourceResource{}
@@ -66,12 +69,41 @@ type resourceResourceModel struct {
 	EmailWhiteList        types.List   `tfsdk:"email_whitelist"`
 	Roles                 types.List   `tfsdk:"roles"`
 	Users                 types.List   `tfsdk:"users"`
+	AiProviders           types.Set    `tfsdk:"ai_providers"`
+	AiModels              types.Set    `tfsdk:"ai_models"`
 }
 
 type resourceHeader struct {
 	Name  types.String `tfsdk:"name"`
 	Value types.String `tfsdk:"value"`
 }
+
+// resourceAiProvider is one ai_providers element: the config-only shape of an
+// AI provider attachment on an inference resource. The provider's
+// response-only echoes (niceId, name, type, providerEnabled) are deliberately
+// absent — the attribute carries exactly these three fields, and the element
+// shape is asserted exact by the acceptance tests.
+type resourceAiProvider struct {
+	ProviderID types.Int64  `tfsdk:"provider_id"`
+	AccessMode types.String `tfsdk:"access_mode"`
+	Enabled    types.Bool   `tfsdk:"enabled"`
+}
+
+// resourceAiModel is one ai_models element: the config-only shape of an AI
+// model selection on an inference resource.
+type resourceAiModel struct {
+	ModelID  types.Int64  `tfsdk:"model_id"`
+	ListType types.String `tfsdk:"list_type"`
+}
+
+// The schema defaults for the ai_providers element's optional nested fields.
+// resourceAiProvidersPlan applies these same values where the raw config is
+// null, and both the schema and the plan rebuild reference the constants so
+// the two cannot drift apart.
+const (
+	resourceAiProviderDefaultAccessMode = "inherit"
+	resourceAiProviderDefaultEnabled    = true
+)
 
 var proxyExpressions = path.Expressions{
 	path.MatchRoot("proxy_port"),
@@ -656,6 +688,58 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					int32planmodifier.UseNonNullStateForUnknown(),
 				},
 			},
+			"ai_providers": schema.SetNestedAttribute{
+				Optional:            true,
+				MarkdownDescription: "AI provider attachments for this resource. Only valid when `mode` is `inference`; the server rejects attachments on any other mode with \"AI providers can only be attached to inference-mode resources\". This is a set: entry order in config carries no meaning, and the server's list endpoints return attachments in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. Each entry attaches one AI provider, and the whole set is replaced on every change with a single set call, so entries need no `depends_on` between them. Entries must carry unique `provider_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every attachment. A listed provider must exist in the resource's organization and be enabled, else the server answers \"One or more AI providers were not found in this organization\" or \"AI provider with ID %d is disabled\". Omitted `access_mode` and `enabled` land in state as the server-normalized defaults `inherit` and `true`.",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"provider_id": schema.Int64Attribute{
+							Required:            true,
+							MarkdownDescription: "The ID of the AI provider to attach. Must be a positive integer naming an AI provider in the resource's organization; the provider must itself be enabled, else the server answers \"One or more AI providers were not found in this organization\" or \"AI provider with ID %d is disabled\".",
+							Validators: []validator.Int64{
+								int64validator.AtLeast(1),
+							},
+						},
+						"access_mode": schema.StringAttribute{
+							Optional:            true,
+							Computed:            true,
+							Default:             stringdefault.StaticString(resourceAiProviderDefaultAccessMode),
+							MarkdownDescription: "How the attachment consumes model lists. `inherit` uses the provider's own allow/block model lists; `select` uses the models chosen on this resource through `ai_models`, and managing model lists requires at least one `select`-mode attachment. Defaults to `inherit`.",
+							Validators: []validator.String{
+								stringvalidator.OneOf("inherit", "select"),
+							},
+						},
+						"enabled": schema.BoolAttribute{
+							Optional:            true,
+							Computed:            true,
+							Default:             booldefault.StaticBool(resourceAiProviderDefaultEnabled),
+							MarkdownDescription: "Whether this attachment is active. Defaults to `true`. This is the attachment's own flag, independent of the AI provider's enabled state.",
+						},
+					},
+				},
+			},
+			"ai_models": schema.SetNestedAttribute{
+				Optional:            true,
+				MarkdownDescription: "AI model selections for this resource. Only valid when `mode` is `inference` and at least one `ai_providers` entry uses `access_mode = \"select\"`; the server rejects model lists otherwise with \"AI model lists are only supported on inference-mode resources\" or \"Set at least one attached AI provider to select mode before managing model lists\", and it enforces that select-mode requirement even for an empty list. This is a set: entry order in config carries no meaning, and the server's list endpoints return selections in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. The whole set is replaced on every change with a single set call. Entries must carry unique `model_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every selection. Each `list_type` is pinned by the model's provider-catalog entry: a mismatch is rejected with \"Model %d must use listType ... to match the provider catalog entry\".",
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"model_id": schema.Int64Attribute{
+							Required:            true,
+							MarkdownDescription: "The ID of the AI model to select. Must be a positive integer naming a catalog model on a `select`-mode AI provider attached to this resource.",
+							Validators: []validator.Int64{
+								int64validator.AtLeast(1),
+							},
+						},
+						"list_type": schema.StringAttribute{
+							Required:            true,
+							MarkdownDescription: "Which of the owning provider's model lists the selection applies to: `allow` or `block`. Must match the model's provider-catalog entry, else the server answers \"Model %d must use listType ... to match the provider catalog entry\".",
+							Validators: []validator.String{
+								stringvalidator.OneOf("allow", "block"),
+							},
+						},
+					},
+				},
+			},
 		},
 	}
 }
@@ -671,6 +755,49 @@ func (r *resourceResource) Configure(_ context.Context, req resource.ConfigureRe
 		return
 	}
 	r.client = c
+}
+
+// ModifyPlan re-derives the planned AI gateway sets from the raw config to
+// work around the framework defaults walk mis-addressing set elements
+// (hashicorp/terraform-plugin-framework#783): see resourceAiProvidersPlan for
+// the mechanism. ModifyPlan runs after the walk and after the schema plan
+// modifiers (server_planresourcechange.go :313-372), and req.Config is still
+// the raw config, so the rebuild restores the config's explicit nested values
+// and applies the schema defaults only where the config is null. Destroy
+// planning carries a null planned new state and is skipped; the rebuild is a
+// no-op when either set is null or unknown, and the plan is only rewritten
+// when an element actually changed.
+func (r *resourceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var plan, config resourceResourceModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	changed := false
+
+	aiProviders, diags := resourceAiProvidersPlan(ctx, config.AiProviders, plan.AiProviders)
+	resp.Diagnostics.Append(diags...)
+	if !diags.HasError() && !aiProviders.Equal(plan.AiProviders) {
+		plan.AiProviders = aiProviders
+		changed = true
+	}
+
+	aiModels, diags := resourceAiModelsPlan(ctx, config.AiModels, plan.AiModels)
+	resp.Diagnostics.Append(diags...)
+	if !diags.HasError() && !aiModels.Equal(plan.AiModels) {
+		plan.AiModels = aiModels
+		changed = true
+	}
+
+	if changed {
+		resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+	}
 }
 
 func (r *resourceResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -723,6 +850,8 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 	r.createEmailWhitelist(ctx, data, *created.ID, &resp.Diagnostics)
 
 	r.createSSOAccess(ctx, data, *created.ID, &resp.Diagnostics)
+
+	r.createAiGateway(ctx, data, *created.ID, &resp.Diagnostics)
 
 	data.ID = types.Int64PointerValue(created.ID)
 
@@ -927,6 +1056,268 @@ func resourceHeadersList(ctx context.Context, headers []client.ResourceHeader, p
 	return types.ListValueFrom(ctx, resourceHeaderObjectType, elems)
 }
 
+// resourceAiProviderObjectType is the element object type of the ai_providers
+// set schema, used for the typed null and empty forms in the renderer below.
+var resourceAiProviderObjectType = types.ObjectType{
+	AttrTypes: map[string]attr.Type{
+		"provider_id": types.Int64Type,
+		"access_mode": types.StringType,
+		"enabled":     types.BoolType,
+	},
+}
+
+// resourceAiModelObjectType is the element object type of the ai_models set
+// schema, used for the typed null and empty forms in the renderer below.
+var resourceAiModelObjectType = types.ObjectType{
+	AttrTypes: map[string]attr.Type{
+		"model_id":  types.Int64Type,
+		"list_type": types.StringType,
+	},
+}
+
+// resourceAiProviderAttachments marshals a planned ai_providers set into the
+// set endpoint's body entries. A null set yields a nil slice so the caller
+// skips the write; a non-null set — including an explicit empty one — yields
+// the entries, an empty set marshalling to an empty slice so the set endpoint
+// clears the server's attachments. Set membership is order-independent, so the
+// body entries are emitted in the set's iteration order and the server's
+// whole-list replace makes that order immaterial. accessMode and enabled ride
+// as pointers: a known plan value is sent explicitly so select and disabled
+// entries survive the server's defaults, while a null or unknown value is
+// omitted to let the server default apply.
+func resourceAiProviderAttachments(ctx context.Context, set types.Set) ([]client.ResourceAiProviderAttachment, diag.Diagnostics) {
+	if set.IsNull() {
+		return nil, nil
+	}
+	elems := make([]resourceAiProvider, len(set.Elements()))
+	diags := set.ElementsAs(ctx, &elems, false)
+	if diags.HasError() {
+		return nil, diags
+	}
+	attachments := make([]client.ResourceAiProviderAttachment, len(elems))
+	for i, e := range elems {
+		attachment := client.ResourceAiProviderAttachment{
+			ProviderID: int(e.ProviderID.ValueInt64()),
+		}
+		if !e.AccessMode.IsNull() && !e.AccessMode.IsUnknown() {
+			mode := e.AccessMode.ValueString()
+			attachment.AccessMode = &mode
+		}
+		if !e.Enabled.IsNull() && !e.Enabled.IsUnknown() {
+			enabled := e.Enabled.ValueBool()
+			attachment.Enabled = &enabled
+		}
+		attachments[i] = attachment
+	}
+	return attachments, diags
+}
+
+// resourceAiProvidersList renders the API's attachment list into state as a
+// set, following the headers state-aware empty discipline: a non-empty API
+// list is rendered element by element; the server's list endpoint has no
+// ORDER BY, so the entries land in whatever order the server returns them and
+// state reflects that server order rather than the config order (set
+// membership is what converges, not position). An empty API list becomes a
+// typed empty (non-null) set when the prior state held a non-null set, so an
+// explicit `ai_providers = []` converges ([] <-> []) instead of flipping to
+// null and diffing forever, and a typed null set when the prior state was
+// null (or unknown, defensively), so an omitted or removed config converges
+// null <-> null. Out-of-band detaches and the server's select-mode pruning
+// surface as an emptied set — ordinary drift the refresh reflects, not an
+// error.
+func resourceAiProvidersList(ctx context.Context, providers []client.ResourceAiProvider, prior types.Set) (types.Set, diag.Diagnostics) {
+	if len(providers) == 0 {
+		if !prior.IsNull() && !prior.IsUnknown() {
+			return types.SetValueMust(resourceAiProviderObjectType, []attr.Value{}), nil
+		}
+		return types.SetNull(resourceAiProviderObjectType), nil
+	}
+	elems := make([]resourceAiProvider, 0, len(providers))
+	for _, p := range providers {
+		elems = append(elems, resourceAiProvider{
+			ProviderID: types.Int64Value(int64(p.ProviderID)),
+			AccessMode: types.StringValue(p.AccessMode),
+			Enabled:    types.BoolValue(p.Enabled),
+		})
+	}
+	return types.SetValueFrom(ctx, resourceAiProviderObjectType, elems)
+}
+
+// resourceAiModelEntries marshals a planned ai_models set into the set
+// endpoint's body entries. A null set yields a nil slice so the caller skips
+// the write; a non-null set — including an explicit empty one — yields the
+// entries, an empty set marshalling to an empty slice so the set endpoint
+// clears the server's selections. Set membership is order-independent, so the
+// body entries are emitted in the set's iteration order and the server's
+// whole-list replace makes that order immaterial. Both keys are required per
+// entry with no server-side defaults, so they are sent verbatim.
+func resourceAiModelEntries(ctx context.Context, set types.Set) ([]client.ResourceAiModelEntry, diag.Diagnostics) {
+	if set.IsNull() {
+		return nil, nil
+	}
+	elems := make([]resourceAiModel, len(set.Elements()))
+	diags := set.ElementsAs(ctx, &elems, false)
+	if diags.HasError() {
+		return nil, diags
+	}
+	entries := make([]client.ResourceAiModelEntry, len(elems))
+	for i, e := range elems {
+		entries[i] = client.ResourceAiModelEntry{
+			ModelID:  int(e.ModelID.ValueInt64()),
+			ListType: e.ListType.ValueString(),
+		}
+	}
+	return entries, diags
+}
+
+// resourceAiModelsList renders the API's model selection into state as a set,
+// following the same state-aware empty discipline as resourceAiProvidersList:
+// the server's list endpoint has no ORDER BY, so state holds the entries in
+// whatever order the server returns them, not the config order (set membership
+// is what converges). The server prunes a resource's model rows when its
+// attachments lose select mode, so an emptied selection is ordinary drift the
+// refresh reflects rather than an error.
+func resourceAiModelsList(ctx context.Context, models []client.ResourceAiModel, prior types.Set) (types.Set, diag.Diagnostics) {
+	if len(models) == 0 {
+		if !prior.IsNull() && !prior.IsUnknown() {
+			return types.SetValueMust(resourceAiModelObjectType, []attr.Value{}), nil
+		}
+		return types.SetNull(resourceAiModelObjectType), nil
+	}
+	elems := make([]resourceAiModel, 0, len(models))
+	for _, m := range models {
+		elems = append(elems, resourceAiModel{
+			ModelID:  types.Int64Value(int64(m.ModelID)),
+			ListType: types.StringValue(m.ListType),
+		})
+	}
+	return types.SetValueFrom(ctx, resourceAiModelObjectType, elems)
+}
+
+// resourceAiProvidersPlan re-derives the planned ai_providers set from the
+// raw config set, matching elements by provider_id, to work around the
+// framework defaults walk mis-addressing set elements (hashicorp/
+// terraform-plugin-framework#783). Set element identity is the element's own
+// value, and Terraform core's proposed new state copies the correlated
+// prior-state element's values into the config-null Optional+Computed nested
+// fields, so the planned element's identity carries values the config
+// element omits. The defaults walk then keys its deep-equal config lookup on
+// that identity, misses every config element, and re-applies the schema
+// defaults over explicit config values. Rebuilding from req.Config — which
+// ModifyPlan still sees raw — restores the config's explicit values and
+// applies the schema defaults (resourceAiProviderDefaultAccessMode,
+// resourceAiProviderDefaultEnabled) only where the config is null. Elements
+// whose provider_id is null or unknown on either side cannot be matched and
+// are left untouched; a null or unknown set on either side is returned as-is.
+func resourceAiProvidersPlan(ctx context.Context, config, plan types.Set) (types.Set, diag.Diagnostics) {
+	if config.IsNull() || config.IsUnknown() || plan.IsNull() || plan.IsUnknown() {
+		return plan, nil
+	}
+
+	configElems := make([]resourceAiProvider, 0, len(config.Elements()))
+	if diags := config.ElementsAs(ctx, &configElems, false); diags.HasError() {
+		return plan, diags
+	}
+
+	byID := make(map[int64]resourceAiProvider, len(configElems))
+	for _, e := range configElems {
+		if e.ProviderID.IsNull() || e.ProviderID.IsUnknown() {
+			continue
+		}
+		id := e.ProviderID.ValueInt64()
+		if _, exists := byID[id]; !exists {
+			byID[id] = e
+		}
+	}
+
+	planElems := make([]resourceAiProvider, 0, len(plan.Elements()))
+	if diags := plan.ElementsAs(ctx, &planElems, false); diags.HasError() {
+		return plan, diags
+	}
+
+	for i, e := range planElems {
+		if e.ProviderID.IsNull() || e.ProviderID.IsUnknown() {
+			continue
+		}
+		cfg, ok := byID[e.ProviderID.ValueInt64()]
+		if !ok {
+			continue
+		}
+		if cfg.AccessMode.IsNull() {
+			e.AccessMode = types.StringValue(resourceAiProviderDefaultAccessMode)
+		} else if !cfg.AccessMode.IsUnknown() {
+			e.AccessMode = cfg.AccessMode
+		}
+		if cfg.Enabled.IsNull() {
+			e.Enabled = types.BoolValue(resourceAiProviderDefaultEnabled)
+		} else if !cfg.Enabled.IsUnknown() {
+			e.Enabled = cfg.Enabled
+		}
+		planElems[i] = e
+	}
+
+	rebuilt, diags := types.SetValueFrom(ctx, resourceAiProviderObjectType, planElems)
+	if diags.HasError() {
+		return plan, diags
+	}
+	return rebuilt, nil
+}
+
+// resourceAiModelsPlan re-derives the planned ai_models set from the raw
+// config set, matching elements by model_id. Both fields are Required with no
+// schema defaults, so the framework defaults walk cannot corrupt this set the
+// way it corrupts ai_providers; the rebuild is the uniform guard applied to
+// every AI set at plan time: it copies the config's known values into the
+// plan, and leaves elements whose model_id is null or unknown, or whose
+// config list_type is null or unknown, untouched. A null or unknown set on
+// either side is returned as-is.
+func resourceAiModelsPlan(ctx context.Context, config, plan types.Set) (types.Set, diag.Diagnostics) {
+	if config.IsNull() || config.IsUnknown() || plan.IsNull() || plan.IsUnknown() {
+		return plan, nil
+	}
+
+	configElems := make([]resourceAiModel, 0, len(config.Elements()))
+	if diags := config.ElementsAs(ctx, &configElems, false); diags.HasError() {
+		return plan, diags
+	}
+
+	byID := make(map[int64]resourceAiModel, len(configElems))
+	for _, e := range configElems {
+		if e.ModelID.IsNull() || e.ModelID.IsUnknown() {
+			continue
+		}
+		id := e.ModelID.ValueInt64()
+		if _, exists := byID[id]; !exists {
+			byID[id] = e
+		}
+	}
+
+	planElems := make([]resourceAiModel, 0, len(plan.Elements()))
+	if diags := plan.ElementsAs(ctx, &planElems, false); diags.HasError() {
+		return plan, diags
+	}
+
+	for i, e := range planElems {
+		if e.ModelID.IsNull() || e.ModelID.IsUnknown() {
+			continue
+		}
+		cfg, ok := byID[e.ModelID.ValueInt64()]
+		if !ok {
+			continue
+		}
+		if !cfg.ListType.IsNull() && !cfg.ListType.IsUnknown() {
+			e.ListType = cfg.ListType
+		}
+		planElems[i] = e
+	}
+
+	rebuilt, diags := types.SetValueFrom(ctx, resourceAiModelObjectType, planElems)
+	if diags.HasError() {
+		return plan, diags
+	}
+	return rebuilt, nil
+}
+
 // resourceApplyPostCreateUpdate copies the follow-up call's response into
 // the model, once it succeeds.
 func resourceApplyPostCreateUpdate(data *resourceResourceModel, updated *client.Resource) {
@@ -985,6 +1376,108 @@ func (r *resourceResource) createSSOAccess(ctx context.Context, data resourceRes
 	if err != nil {
 		diags.AddError("error updating users", err.Error())
 	}
+}
+
+// createAiGateway pushes the planned AI gateway attributes after a successful
+// create: the attachment list first, then the model selection. The order is
+// load-bearing because the model set endpoint enforces select-mode eligibility
+// (even for an empty list), so the attachments must already be in place when
+// the models are written — a single apply lands the whole chain with no
+// depends_on between the two attributes. A conversion failure or an API error
+// adds a diagnostic but never aborts the create; the resource lands in state
+// either way, and the next apply's refresh and plan reconcile any residue.
+func (r *resourceResource) createAiGateway(ctx context.Context, data resourceResourceModel, resourceID int64, diags *diag.Diagnostics) {
+	if !data.AiProviders.IsNull() {
+		attachments, ad := resourceAiProviderAttachments(ctx, data.AiProviders)
+		diags.Append(ad...)
+		if !ad.HasError() {
+			if err := r.client.SetResourceAiProviders(ctx, resourceID, attachments); err != nil {
+				diags.AddError("error setting AI providers", err.Error())
+			}
+		}
+	}
+	if !data.AiModels.IsNull() {
+		entries, md := resourceAiModelEntries(ctx, data.AiModels)
+		diags.Append(md...)
+		if !md.HasError() {
+			if err := r.client.SetResourceAiModels(ctx, resourceID, entries); err != nil {
+				diags.AddError("error setting AI models", err.Error())
+			}
+		}
+	}
+}
+
+// readAiGateway refreshes the AI gateway attributes into the model from the
+// API. ai_providers and ai_models are config-only (Optional, not Computed),
+// so the empty-API rendering is state-aware like headers: an explicit
+// `ai_providers = []` stays [] and an omitted or removed config converges to
+// null. The list endpoints have no inference-mode check, so a non-inference
+// resource lists as empty and, against a null prior state, renders null — no
+// drift. The server prunes model rows when a resource's attachments lose
+// select mode, so an emptied selection is ordinary drift the refresh reflects
+// rather than an error. An API or conversion failure adds a diagnostic but
+// leaves the attribute untouched.
+func (r *resourceResource) readAiGateway(ctx context.Context, data *resourceResourceModel, resourceID int64, diags *diag.Diagnostics) {
+	aiProviders, err := r.client.ListResourceAiProviders(ctx, resourceID)
+	if err != nil {
+		diags.AddError("error reading AI providers", err.Error())
+	} else {
+		providersList, listDiags := resourceAiProvidersList(ctx, aiProviders, data.AiProviders)
+		if listDiags.HasError() {
+			diags.Append(listDiags...)
+		} else {
+			data.AiProviders = providersList
+		}
+	}
+
+	aiModels, err := r.client.ListResourceAiModels(ctx, resourceID)
+	if err != nil {
+		diags.AddError("error reading AI models", err.Error())
+	} else {
+		modelsList, listDiags := resourceAiModelsList(ctx, aiModels, data.AiModels)
+		if listDiags.HasError() {
+			diags.Append(listDiags...)
+		} else {
+			data.AiModels = modelsList
+		}
+	}
+}
+
+// updateAiGateway writes the AI gateway attributes whose planned value
+// differs from the prior state, attachments before models: the model set
+// endpoint enforces select-mode eligibility (even for an empty list), so
+// when both attributes change the attachment write must land first. An
+// emptied or removed attribute still POSTs the set endpoint's empty list so
+// the server clears it. It reports whether the caller may continue: a
+// conversion failure or a write failure has already added a diagnostic, and
+// the caller must return without updating state so the next refresh and plan
+// reconcile against the server.
+func (r *resourceResource) updateAiGateway(ctx context.Context, data, state resourceResourceModel, resourceID int64, diags *diag.Diagnostics) bool {
+	if !data.AiProviders.Equal(state.AiProviders) {
+		attachments, ad := resourceAiProviderAttachments(ctx, data.AiProviders)
+		diags.Append(ad...)
+		if ad.HasError() {
+			return false
+		}
+		if err := r.client.SetResourceAiProviders(ctx, resourceID, attachments); err != nil {
+			diags.AddError("error updating AI providers", err.Error())
+			return false
+		}
+	}
+
+	if !data.AiModels.Equal(state.AiModels) {
+		entries, md := resourceAiModelEntries(ctx, data.AiModels)
+		diags.Append(md...)
+		if md.HasError() {
+			return false
+		}
+		if err := r.client.SetResourceAiModels(ctx, resourceID, entries); err != nil {
+			diags.AddError("error updating AI models", err.Error())
+			return false
+		}
+	}
+
+	return true
 }
 
 // rawMode reports whether mode is one of the raw proxy modes (tcp or udp),
@@ -1192,6 +1685,8 @@ func (r *resourceResource) Read(ctx context.Context, req resource.ReadRequest, r
 		data.Headers = headersList
 	}
 
+	r.readAiGateway(ctx, &data, *res.ID, &resp.Diagnostics)
+
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -1311,6 +1806,14 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		}
 	}
 
+	// AI gateway attribute writes run through updateAiGateway, which returns
+	// false after adding a diagnostic on a conversion or write failure; the
+	// early return leaves state untouched so the next refresh and plan
+	// reconcile against the server.
+	if !r.updateAiGateway(ctx, data, state, state.ID.ValueInt64(), &resp.Diagnostics) {
+		return
+	}
+
 	data.ID = state.ID
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -1399,6 +1902,8 @@ func (r *resourceResource) UpgradeState(ctx context.Context) map[int64]resource.
 					EmailWhiteList:        priorStateData.EmailWhiteList,
 					Roles:                 priorStateData.Roles,
 					Users:                 priorStateData.Users,
+					AiProviders:           types.SetNull(resourceAiProviderObjectType),
+					AiModels:              types.SetNull(resourceAiModelObjectType),
 				}
 
 				resp.Diagnostics.Append(resp.State.Set(ctx, upgradedStateData)...)
