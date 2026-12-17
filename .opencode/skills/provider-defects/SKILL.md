@@ -22,6 +22,7 @@ Each object maps to a ledger section; read the section for its rows, evidence, a
 | `pangolin_resource` | §Resource |
 | `pangolin_target` | §Target |
 | `pangolin_rule` | §Rule |
+| `pangolin_resource_policy_rules` | §Resource policy rules |
 | `pangolin_idp` | §IDP |
 | `pangolin_role` | §Role |
 | `pangolin_role` (data source) | §Role data source |

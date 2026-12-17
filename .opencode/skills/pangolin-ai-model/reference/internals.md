@@ -5,7 +5,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 ## Registration
 
 - Factory `NewAiModelResource` at `provider/resource_ai_model.go:24-26`; TypeName `_ai_model` at `:43-45`; markers at `:21-22`.
-- Registered in `Resources()` at `provider/provider.go:96`. No data source (`DataSources()` spans `provider/provider.go:102-:108`).
+- Registered in `Resources()` at `provider/provider.go:97` (re-anchored 2026-12-17 after the resource-policy-rules registration shifted the block). No data source (`DataSources()` spans `provider/provider.go:105-:111`).
 
 ## Attribute table (`provider/resource_ai_model.go`)
 

@@ -7,7 +7,7 @@ All citations are workspace-relative `path:line`. Re-anchored 2026-12-16 after t
 - TypeName: `resp.TypeName = req.ProviderTypeName + "_resource"` at `provider/resource_resource.go:129-131`; provider TypeName `pangolin` at `provider/provider.go:33`.
 - Factory `NewResourceResource` at `provider/resource_resource.go:39`; markers `var _ resource.Resource` / `ResourceWithImportState` / `ResourceWithUpgradeState` / `ResourceWithModifyPlan` at `:34-37`; struct `:43-45` holds `client *client.Client`.
 - Model `resourceResourceModel` fields `provider/resource_resource.go:47-74` (has `Mode` `:51`, no `Http`/`Protocol`; `AiProviders` `:72`, `AiModels` `:73`); nested header model struct `:76-79`; AI element structs `resourceAiProvider` `:86-90` and `resourceAiModel` `:94-97` (config-only shapes — the provider's response-only echoes are deliberately absent, comment `:81-85`).
-- Registered `NewResourceResource,` in `Resources()` at `provider/provider.go:92` (`Resources()` spans `:86-102`).
+- Registered `NewResourceResource,` in `Resources()` at `provider/provider.go:92` (`Resources()` spans `:86-103`, re-anchored 2026-12-17).
 - Schema description: "Manages an app-style resource (HTTP/TCP/UDP)." at `provider/resource_resource.go:135` (V0) and `:433` (V1).
 - Framework dependency: terraform-plugin-framework v1.19.0, `go.mod:8`.
 

@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_ai_model resource
 
-Manages an AI model allow/block-list entry under an AI provider. Implemented in `provider/resource_ai_model.go`, registered as `NewAiModelResource` at `provider/provider.go:96`.
+Manages an AI model allow/block-list entry under an AI provider. Implemented in `provider/resource_ai_model.go`, registered as `NewAiModelResource` at `provider/provider.go:97`.
 
 ## Attributes
 

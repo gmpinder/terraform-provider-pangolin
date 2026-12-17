@@ -6,7 +6,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 
 - TypeName built at `provider/resource_ai_provider_target.go:56-58`: `resp.TypeName = req.ProviderTypeName + "_ai_provider_target"`; provider TypeName is `pangolin` (`provider/provider.go:33`).
 - Factory `NewAiProviderTargetResource` at `provider/resource_ai_provider_target.go:30-32`; marker vars `var _ resource.Resource` (`:27`) and `ResourceWithImportState` (`:28`).
-- Registered in `Resources()` at `provider/provider.go:98`.
+- Registered in `Resources()` at `provider/provider.go:99` (re-anchored 2026-12-17).
 - Model `aiProviderTargetResourceModel` at `provider/resource_ai_provider_target.go:38-54` — no top-level `mode` field: the mode is not modeled.
 
 ## Attribute table (schema map, `provider/resource_ai_provider_target.go:60-277`)

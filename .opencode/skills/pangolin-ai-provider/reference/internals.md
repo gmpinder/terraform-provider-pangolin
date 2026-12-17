@@ -5,7 +5,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 ## Registration
 
 - Factory `NewAiProviderResource` at `provider/resource_ai_provider.go:29-31`; TypeName `_ai_provider` at `:130-132`; markers `resource.Resource` / `resource.ResourceWithImportState` at `:26-27`.
-- Registered in `Resources()` at `provider/provider.go:95`; the data source `NewAiProviderDataSource` in `DataSources()` at `provider/provider.go:106` (skill `pangolin-ai-provider-data-source`).
+- Registered in `Resources()` at `provider/provider.go:96` (re-anchored 2026-12-17); the data source `NewAiProviderDataSource` in `DataSources()` at `provider/provider.go:109` (skill `pangolin-ai-provider-data-source`).
 
 ## Attribute table (`provider/resource_ai_provider.go`)
 

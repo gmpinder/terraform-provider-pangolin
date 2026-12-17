@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_ai_budget resource
 
-Manages an organization AI spend budget: a cap of `amount` `unit` per `period`, optionally scoped to one target. Implemented in `provider/resource_ai_budget.go`, registered as `NewAiBudgetResource` at `provider/provider.go:97`.
+Manages an organization AI spend budget: a cap of `amount` `unit` per `period`, optionally scoped to one target. Implemented in `provider/resource_ai_budget.go`, registered as `NewAiBudgetResource` at `provider/provider.go:98`.
 
 ## Attributes
 

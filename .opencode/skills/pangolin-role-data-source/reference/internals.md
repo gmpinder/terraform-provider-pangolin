@@ -8,8 +8,8 @@ All citations are workspace-relative `path:line`, from direct reads.
 - TypeName built at `provider/data_source_role.go:31`: `resp.TypeName = req.ProviderTypeName + "_role"`.
 - Marker `var _ datasource.DataSource = &roleDataSource{}` at `provider/data_source_role.go:13` — plain `DataSource`, no `DataSourceWithSearch`/`ListOptions` variant.
 - Factory `NewRoleDataSource` at `:15-17`; struct `roleDataSource` holds `client *client.Client` (`:19-21`).
-- Registered in `DataSources()` at `provider/provider.go:100` (`DataSources()` spans `:98-103`).
-- Collision: the resource registers `NewRoleResource,` in `Resources()` at `provider/provider.go:91` and also builds TypeName `pangolin_role` (`provider/resource_role.go:38`). Both registrations ship in this repo; one explore read holds that they coexist via separate namespaces, another that Terraform core rejects the duplicate type name — unresolved; verify experimentally before relying on either.
+- Registered in `DataSources()` at `provider/provider.go:107` (`DataSources()` spans `:105-:111`, re-anchored 2026-12-17).
+- Collision: the resource registers `NewRoleResource,` in `Resources()` at `provider/provider.go:91` and also builds TypeName `pangolin_role` (`provider/resource_role.go:39`). Both registrations ship in this repo; one explore read holds that they coexist via separate namespaces, another that Terraform core rejects the duplicate type name — unresolved; verify experimentally before relying on either.
 
 ## Model struct and attribute table (`provider/data_source_role.go`)
 

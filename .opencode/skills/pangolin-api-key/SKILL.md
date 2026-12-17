@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_api_key resource
 
-Manages an organization Integration API key: the org-scoped credential the Pangolin Integration API authenticates requests with. Implemented in `provider/resource_api_key.go`, registered as `NewApiKeyResource` at `provider/provider.go:99`.
+Manages an organization Integration API key: the org-scoped credential the Pangolin Integration API authenticates requests with. Implemented in `provider/resource_api_key.go`, registered as `NewApiKeyResource` at `provider/provider.go:101`.
 
 ## Attributes
 

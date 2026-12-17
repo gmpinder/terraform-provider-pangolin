@@ -5,7 +5,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 ## Registration
 
 - Factory `NewAiBudgetResource` at `provider/resource_ai_budget.go:28-30`; TypeName `_ai_budget` at `:159-:161`; markers `resource.Resource`, `ResourceWithImportState`, `ResourceWithValidateConfig` at `:24-:26`.
-- Registered in `Resources()` at `provider/provider.go:97`. No data source.
+- Registered in `Resources()` at `provider/provider.go:98` (re-anchored 2026-12-17). No data source.
 
 ## Attribute table (`provider/resource_ai_budget.go`)
 

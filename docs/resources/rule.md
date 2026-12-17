@@ -61,7 +61,7 @@ resource "pangolin_resource" "example" {
 - `action` (String) The action to perform on a match. One of `ACCEPT`, `DROP`, or `PASS`.
 - `match` (String) The category to match on. One of `CIDR`, `IP`, `PATH`, `COUNTRY`, `COUNTRY_IS_NOT`, `ASN`, `REGION`, or `METHOD`.
 - `priority` (Number) The priority to evaluate the rules. Lower number is evaluated first.
-- `resource_id` (Number) The ID of the parent `pangolin_resource` this rule belongs to. Changing this value recreates the rule.
+- `resource_id` (Number) The ID of the parent `pangolin_resource` this rule belongs to. Changing this value recreates the rule. The parent's `mode` must be one of `http`, `ssh`, `rdp`, or `vnc`: Pangolin evaluates rules only for those modes, so rules on `inference`, `tcp`, or `udp` parents are rejected at apply time. For `inference` parents, use `pangolin_resource_policy_rules` instead.
 - `value` (String) The value to match, in the format required by `match`: a CIDR for `CIDR`, an IP for `IP`, a URL glob pattern for `PATH`, a country code for `COUNTRY` or `COUNTRY_IS_NOT`, a United Nations region code for `REGION`, an ASN (`AS<n>`, `ALL`, or `AS0`) for `ASN`, or an HTTP method list for `METHOD`.
 
 ### Optional

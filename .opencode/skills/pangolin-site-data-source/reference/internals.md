@@ -6,7 +6,7 @@ All citations are workspace-relative `path:line`.
 
 - `resp.TypeName = req.ProviderTypeName + "_site"` (`provider/data_source_site.go:30`); provider TypeName `pangolin` (`provider/provider.go:33`).
 - Factory `NewSiteDataSource` returns `&siteDataSource{}` (`provider/data_source_site.go:15-17`); struct holds only `client *client.Client` (`provider/data_source_site.go:19-21`).
-- Registered in `DataSources()`: `NewRoleDataSource, NewSiteDataSource` (`provider/provider.go:98-103`); data configured via `resp.DataSourceData = c` (`provider/provider.go:82`).
+- Registered in `DataSources()`: `NewRoleDataSource, NewSiteDataSource` (`provider/provider.go:105-:111`, re-anchored 2026-12-17); data configured via `resp.DataSourceData = c` (`provider/provider.go:82`).
 
 ## Schema (`provider/data_source_site.go:33-51`)
 

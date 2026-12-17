@@ -7,8 +7,8 @@ All citations are workspace-relative `path:line`.
 - Provider TypeName `pangolin` at `provider/provider.go:33`.
 - TypeName built at `provider/resource_role.go:39`: `resp.TypeName = req.ProviderTypeName + "_role"`.
 - Factory `NewRoleResource` at `provider/resource_role.go:23-25`; markers `resource.Resource` and `resource.ResourceWithImportState` at `:20-21`; struct `roleResource` holds `client *client.Client` (`:27-29`, field at `:28`).
-- Registered in `Resources()` at `provider/provider.go:91` (`Resources()` spans `:86-96`).
-- The data source `NewRoleDataSource` is registered in `DataSources()` at `provider/provider.go:100` and also builds TypeName `pangolin_role` (`provider/data_source_role.go:31`) — same TypeName in both namespaces.
+- Registered in `Resources()` at `provider/provider.go:91` (`Resources()` spans `:86-103`, re-anchored 2026-12-17).
+- The data source `NewRoleDataSource` is registered in `DataSources()` at `provider/provider.go:107` and also builds TypeName `pangolin_role` (`provider/data_source_role.go:31`) — same TypeName in both namespaces.
 
 ## Model struct and attribute table (`provider/resource_role.go`)
 

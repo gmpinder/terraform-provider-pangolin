@@ -5,7 +5,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 ## Registration
 
 - Factory `NewApiKeyResource` at `provider/resource_api_key.go:25-27`; TypeName `_api_key` at `:152`; markers `resource.Resource`, `ResourceWithImportState`, `ResourceWithValidateConfig` at `:21-23`.
-- Registered in `Resources()` at `provider/provider.go:99`. No data source.
+- Registered in `Resources()` at `provider/provider.go:101` (re-anchored 2026-12-17). No data source.
 
 ## Attribute table (`provider/resource_api_key.go`)
 
@@ -24,7 +24,7 @@ Model `apiKeyResourceModel` at `:43-51` (doc `:33-42` carries the composite-bear
 ## Root-key gating and fixture visibility
 
 - All five routes carry `verifyApiKeyIsRoot` (`pangolin@1.28.3` `server/routers/integration.ts:1395-1433`: GET keys `:1395-1400`, POST actions `:1402-1409`, GET actions `:1411-1416`, PUT create `:1418-1425`, DELETE `:1427-1433`) — managing keys requires a root API token; the client does not model the gate (`internal/client/api_key.go:15-17`).
-- The org listing hides root keys: `eq(apiKeys.isRoot, false)` (`server/routers/apiKeys/listOrgApiKeys.ts:43`). The provider's fixture token IS a root key, so `GET /org/{org}/api-keys` never lists it — the fixture-grant utility reaches it through the dashboard session API instead (`provider/fixture_grant_test.go:386-398`), and `testAccCheckApiKeyGone` relies on every listed entry being a test-created key (`provider/resource_api_key_test.go:276-282`).
+- The org listing hides root keys: `eq(apiKeys.isRoot, false)` (`server/routers/apiKeys/listOrgApiKeys.ts:43`). The provider's fixture token IS a root key, so `GET /org/{org}/api-keys` never lists it; its grant is therefore provisioned operationally through the Integration API (`make api`: key create + actions POST, full grant list each time) and persisted with `make test-save-gold` — the old `provider/fixture_grant_test.go` dashboard-session utility was deleted (2026-12-17); the procedure lives in `provider-test-env`. And `testAccCheckApiKeyGone` relies on every listed entry being a test-created key (`provider/resource_api_key_test.go:276-282` — the comment there records the root-key hiding).
 
 ## Read path: list-scan, page until empty
 

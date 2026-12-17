@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_ai_provider resource
 
-Manages an organization AI provider. Implemented in `provider/resource_ai_provider.go`, registered as `NewAiProviderResource` at `provider/provider.go:95`.
+Manages an organization AI provider. Implemented in `provider/resource_ai_provider.go`, registered as `NewAiProviderResource` at `provider/provider.go:96`.
 
 ## Attributes
 

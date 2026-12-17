@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_role data source
 
-`data "pangolin_role"` fetches an existing organization role by name to resolve its numeric id (plus its description). Implemented in `provider/data_source_role.go`, factory `NewRoleDataSource`, registered in `DataSources()` at `provider/provider.go:100`.
+`data "pangolin_role"` fetches an existing organization role by name to resolve its numeric id (plus its description). Implemented in `provider/data_source_role.go`, factory `NewRoleDataSource`, registered in `DataSources()` at `provider/provider.go:107`.
 
 ## Attributes
 
@@ -29,7 +29,7 @@ metadata:
 - Match is case-sensitive: `name = "admin"` vs API `Admin` fails with title `Role not found`, message `Could not find role with name %q in organization %q` (`:92`) — no normalization despite the docs' capitalized `"Admin"` example.
 - API failure surfaces as title `Error listing roles` wrapping `API error (500): <body>` / `API failure: <msg>` — same generic `doRequest` conversion as every other object.
 - Mis-typed `Configure` yields `Unexpected Data Source Configure Type` / `Expected *client.Client, got: %T` (`:64`).
-- TypeName collision: this data source builds `pangolin_role` (`:31`) and the resource builds the same (`provider/resource_role.go:38`), registered at `provider/provider.go:91` and `:100`. The repo compiles and ships this way; treat the pair as latent and check behavior before assuming both are usable in one plan.
+- TypeName collision: this data source builds `pangolin_role` (`:31`) and the resource builds the same (`provider/resource_role.go:39`), registered at `provider/provider.go:91` and `:107`. The repo compiles and ships this way; treat the pair as latent and check behavior before assuming both are usable in one plan.
 - No acceptance tests exist for this data source — `provider/data_source_role_test.go` is absent (only the resource has `resource_role_test.go`).
 - Unlike the resource's Read/Update/Delete (bare `/role/{id}`), this object *is* org-scoped — it goes through `ListRoles`.
 - Docs (`docs/data-sources/role.md`) match the schema exactly; example is valid (`:15-24`).

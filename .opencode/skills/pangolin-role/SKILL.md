@@ -11,7 +11,7 @@ Manages a Pangolin organization role. Implemented in `provider/resource_role.go`
 
 ## Name collision — read this first
 
-The resource and the `pangolin_role` data source both build the same TypeName `pangolin_role` (`provider/resource_role.go:39` and `provider/data_source_role.go:31`). Both are registered unconditionally — `NewRoleResource,` in `Resources()` (`provider/provider.go:91`) and `NewRoleDataSource,` in `DataSources()` (`:100`) — and the repo builds and ships both. Whether Terraform core tolerates a resource and a data source sharing a TypeName is reported inconsistently across reads; verify with a real plan before assuming either `resource "pangolin_role"` or `data "pangolin_role"` is usable alongside the other.
+The resource and the `pangolin_role` data source both build the same TypeName `pangolin_role` (`provider/resource_role.go:39` and `provider/data_source_role.go:31`). Both are registered unconditionally — `NewRoleResource,` in `Resources()` (`provider/provider.go:91`) and `NewRoleDataSource,` in `DataSources()` (`:107`) — and the repo builds and ships both. Whether Terraform core tolerates a resource and a data source sharing a TypeName is reported inconsistently across reads; verify with a real plan before assuming either `resource "pangolin_role"` or `data "pangolin_role"` is usable alongside the other.
 
 ## Attributes (flat, four)
 

@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_virtual_api_key resource
 
-Manages an organization virtual API key: a shared secret authenticating requests against the AI gateway. Implemented in `provider/resource_virtual_api_key.go`, registered as `NewVirtualApiKeyResource` at `provider/provider.go:98`.
+Manages an organization virtual API key: a shared secret authenticating requests against the AI gateway. Implemented in `provider/resource_virtual_api_key.go`, registered as `NewVirtualApiKeyResource` at `provider/provider.go:100`.
 
 ## Attributes
 

@@ -30,6 +30,18 @@ type Resource struct {
 	PostAuthPath          *string         `json:"postAuthPath,omitempty"`
 	Mode                  *string         `json:"mode,omitempty"`
 	RequestHeaders        ResourceHeaders `json:"requestHeaders,omitempty"`
+	// ResourcePolicyID is the id of the shared access policy attached to
+	// the resource (openapi.yaml:6354-6359); it is null when the resource
+	// uses its own inline policy instead. Response-only: assigning a
+	// shared policy is out of scope for this provider.
+	ResourcePolicyID *int64 `json:"resourcePolicyId,omitempty"`
+	// DefaultResourcePolicyID is the id of the resource's own inline
+	// access policy (openapi.yaml:6360-6363). The server creates it with
+	// the resource (createResource.ts:543-552, 587) and GET merges its
+	// sso/emailWhitelistEnabled/applyRules/skipToIdpId/mtlsEnabled into
+	// the row it returns (getResource.ts:146-157,
+	// inlinePolicyFields.ts:9-21). Response-only.
+	DefaultResourcePolicyID *int64 `json:"defaultResourcePolicyId,omitempty"`
 }
 
 type ResourceHeader struct {

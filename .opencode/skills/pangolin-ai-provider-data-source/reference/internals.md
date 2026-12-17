@@ -6,7 +6,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 
 - Factory `NewAiProviderDataSource` at `provider/data_source_ai_provider.go:15-17`; marker `datasource.DataSource` at `:13` (plain interface — no Search/List/Configure-list variants).
 - TypeName `_ai_provider` at `:42-44` — same TypeName as the resource, different namespace, like `pangolin_role` (the ledger's open question there).
-- Registered in `DataSources()` at `provider/provider.go:106` (block spans `:102-:108`).
+- Registered in `DataSources()` at `provider/provider.go:109` (block spans `:105-:111`, re-anchored 2026-12-17).
 
 ## Schema (`provider/data_source_ai_provider.go:46-:130`)
 

@@ -1074,7 +1074,7 @@ resource "pangolin_ai_provider_target" "test" {
 // provider with a target: the create-target router must reject it with the
 // server's routing-mode error before any target row is created. Url-routed
 // providers require an upstream URL, which the test server DNS-resolves at
-// create, so use the resolvable domain the fixture grant probes with.
+// create, so use a resolvable domain.
 func testAccAiProviderTargetConfigURLRoutedProvider(rName string) string {
 	return fmt.Sprintf(`
 provider "pangolin" {

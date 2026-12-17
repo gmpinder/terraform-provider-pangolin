@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_idp resource
 
-Manages a **global** OIDC identity provider: trade `client_id`/`client_secret` at `auth_url`/`token_url`, then map users with the JMES-style paths and the two `default_*_mapping` strings. Implemented in `provider/resource_idp.go`, registered at `provider/provider.go:94`; no IDP data source (`DataSources()`, `:102`).
+Manages a **global** OIDC identity provider: trade `client_id`/`client_secret` at `auth_url`/`token_url`, then map users with the JMES-style paths and the two `default_*_mapping` strings. Implemented in `provider/resource_idp.go`, registered at `provider/provider.go:95`; no IDP data source (`DataSources()`, `:105`).
 
 ## Attributes
 

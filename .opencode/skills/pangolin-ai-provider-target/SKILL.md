@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_ai_provider_target resource
 
-Manages a target of an AI provider that routes requests through targets. Implemented in `provider/resource_ai_provider_target.go`, registered as `NewAiProviderTargetResource` (`provider/provider.go:98`).
+Manages a target of an AI provider that routes requests through targets. Implemented in `provider/resource_ai_provider_target.go`, registered as `NewAiProviderTargetResource` (`provider/provider.go:99`).
 
 ## Attributes
 

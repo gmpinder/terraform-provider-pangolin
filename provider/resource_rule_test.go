@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/compare"
@@ -106,6 +107,49 @@ func TestAccRule_Region(t *testing.T) {
 					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("priority"), knownvalue.Int32Exact(2)),
 					statecheck.ExpectKnownValue("pangolin_rule.test", tfjsonpath.New("id"), knownvalue.NotNull()),
 				},
+			},
+		},
+	})
+}
+
+// TestAccRule_ModeGuard pins the parent mode guard: the server answers 400
+// "Cannot create rule for non-http resource" for inference (and tcp/udp)
+// parents, so Create/Update must fail with the provider's own diagnostic
+// naming the mode constraint before the API call. The diagnostic must mirror
+// the checkConflicts style in provider/resource_resource.go ("`mode` must not
+// be `tcp` or `udp` to set `roles`"); the recommended wording is:
+//
+//	the parent resource's `mode` must be one of `http`, `ssh`, `rdp`, or
+//	`vnc` to manage `pangolin_rule`; got `inference`
+//
+// The regexp requires the word "mode" followed by one of the allowed modes,
+// which the server's own 400 never matches (it names no mode), so a missing
+// guard fails this test on the ExpectError mismatch instead of passing on the
+// API error. The Update path shares the guard; a mode change on the parent is
+// a replacement there (mode is RequiresReplace), so Create is the reachable
+// path. The existing http-parent tests above are untouched.
+func TestAccRule_ModeGuard(t *testing.T) {
+	if os.Getenv("TF_ACC") == "" {
+		t.Skip("Acceptance tests skipped unless env 'TF_ACC' set")
+	}
+
+	// rName randomizes the parent fixture identity so parallel runs never
+	// share it.
+	rName := testRandToken()
+
+	wantError := regexp.MustCompile("(?i)mode.{0,200}(http|ssh|rdp|vnc)")
+
+	resource.ParallelTest(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		// No rule instance may survive the failed step.
+		CheckDestroy: testAccCheckGoneAfterDestroy("pangolin_rule", testAccCheckRuleGone),
+		Steps: []resource.TestStep{
+			{
+				// An inference-mode parent with a rule must fail at apply
+				// time with wantError, before the rule PUT reaches the API.
+				Config:      testAccRuleConfigInferenceParent(rName),
+				ExpectError: wantError,
 			},
 		},
 	})
@@ -216,6 +260,34 @@ resource "pangolin_rule" "test" {
     match       = "REGION"
     value       = "021"
     priority    = 2
+}
+`, testURL, testToken, testOrgID, rName)
+}
+
+// testAccRuleConfigInferenceParent is the mode guard fixture: an inference
+// parent (which the server rejects rule writes for with "Cannot create rule
+// for non-http resource") carrying an otherwise valid rule.
+func testAccRuleConfigInferenceParent(rName string) string {
+	return fmt.Sprintf(`
+provider "pangolin" {
+    base_url = %[1]q
+    token    = %[2]q
+}
+
+resource "pangolin_resource" "test" {
+    org_id    = %[3]q
+    name      = "test-rule-mode-guard-app-%[4]s"
+    mode      = "inference"
+    subdomain = "test-rule-mode-guard-%[4]s"
+    domain_id = "local"
+}
+
+resource "pangolin_rule" "test" {
+    resource_id = pangolin_resource.test.id
+    action      = "DROP"
+    match       = "CIDR"
+    value       = "100.0.0.0/24"
+    priority    = 1
 }
 `, testURL, testToken, testOrgID, rName)
 }

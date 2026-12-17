@@ -5,7 +5,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 ## Registration
 
 - Factory `NewVirtualApiKeyResource` at `provider/resource_virtual_api_key.go:26-28`; TypeName `_virtual_api_key` at `:131-:133`; markers `resource.Resource`, `ResourceWithImportState`, `ResourceWithValidateConfig` at `:22-:24`.
-- Registered in `Resources()` at `provider/provider.go:98`. No data source.
+- Registered in `Resources()` at `provider/provider.go:100` (re-anchored 2026-12-17). No data source.
 
 ## Attribute table (`provider/resource_virtual_api_key.go`)
 

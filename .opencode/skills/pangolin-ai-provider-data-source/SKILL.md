@@ -7,7 +7,7 @@ metadata:
 
 # pangolin_ai_provider data source
 
-`data "pangolin_ai_provider"` fetches an organization AI provider by its org-scoped human-readable id. Implemented in `provider/data_source_ai_provider.go`, registered as `NewAiProviderDataSource` at `provider/provider.go:106`.
+`data "pangolin_ai_provider"` fetches an organization AI provider by its org-scoped human-readable id. Implemented in `provider/data_source_ai_provider.go`, registered as `NewAiProviderDataSource` at `provider/provider.go:109`.
 
 ## Attributes
 

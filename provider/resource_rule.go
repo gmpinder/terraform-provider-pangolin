@@ -58,7 +58,7 @@ func (r *ruleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 			"resource_id": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "The ID of the parent `pangolin_resource` this rule belongs to. Changing this value recreates the rule.",
+				MarkdownDescription: "The ID of the parent `pangolin_resource` this rule belongs to. Changing this value recreates the rule. The parent's `mode` must be one of `http`, `ssh`, `rdp`, or `vnc`: Pangolin evaluates rules only for those modes, so rules on `inference`, `tcp`, or `udp` parents are rejected at apply time. For `inference` parents, use `pangolin_resource_policy_rules` instead.",
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.RequiresReplace(),
 				},
@@ -121,6 +121,29 @@ func (r *ruleResource) Create(ctx context.Context, req resource.CreateRequest, r
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
 
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	// Mode guard: the server answers 400 "Cannot create rule for non-http
+	// resource" for parents outside the rule-evaluated modes, so resolve the
+	// parent and reject the mode here, before the rule write reaches the API.
+	// The diagnostic mirrors the checkConflicts style in
+	// provider/resource_resource.go.
+	parent, err := r.client.GetResource(ctx, data.ResourceID.ValueInt64())
+	if err != nil {
+		resp.Diagnostics.AddError("Error creating rule", err.Error())
+		return
+	}
+
+	mode := ""
+	if parent.Mode != nil {
+		mode = *parent.Mode
+	}
+	if !ruleParentModeAllowed(mode) {
+		resp.Diagnostics.AddError(
+			"Invalid parent resource `mode`",
+			fmt.Sprintf("the parent resource's `mode` must be one of `http`, `ssh`, `rdp`, or `vnc` to manage `pangolin_rule`; got `%s`", mode),
+		)
 		return
 	}
 
@@ -203,6 +226,28 @@ func (r *ruleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 
+	// Mode guard, symmetric with Create. A parent mode change is a
+	// replacement on pangolin_resource (mode is RequiresReplace), so the
+	// guard is unreachable via mode change through configuration; it still
+	// guards against a parent whose mode drifted out-of-band.
+	parent, err := r.client.GetResource(ctx, data.ResourceID.ValueInt64())
+	if err != nil {
+		resp.Diagnostics.AddError("Error updating rule", err.Error())
+		return
+	}
+
+	mode := ""
+	if parent.Mode != nil {
+		mode = *parent.Mode
+	}
+	if !ruleParentModeAllowed(mode) {
+		resp.Diagnostics.AddError(
+			"Invalid parent resource `mode`",
+			fmt.Sprintf("the parent resource's `mode` must be one of `http`, `ssh`, `rdp`, or `vnc` to manage `pangolin_rule`; got `%s`", mode),
+		)
+		return
+	}
+
 	rule := &client.Rule{
 		Action:   data.Action.ValueString(),
 		Match:    data.Match.ValueString(),
@@ -211,7 +256,7 @@ func (r *ruleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		Enabled:  data.Enabled.ValueBool(),
 	}
 
-	_, err := r.client.UpdateRule(ctx, data.ResourceID.ValueInt64(), state.ID.ValueInt64(), rule)
+	_, err = r.client.UpdateRule(ctx, data.ResourceID.ValueInt64(), state.ID.ValueInt64(), rule)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating rule", err.Error())
 		return
@@ -300,4 +345,18 @@ func parseRuleImportPart(part string, label string) (int64, error) {
 	}
 
 	return parsed, nil
+}
+
+// ruleParentModeAllowed reports whether mode is one of the resource modes
+// Pangolin evaluates block/allow rules for. The server refuses rule writes
+// for every other mode ("Cannot create rule for non-http resource"), and the
+// guard in Create/Update turns that into a provider diagnostic naming the
+// constraint before the write reaches the API.
+func ruleParentModeAllowed(mode string) bool {
+	switch mode {
+	case "http", "ssh", "rdp", "vnc":
+		return true
+	default:
+		return false
+	}
 }
