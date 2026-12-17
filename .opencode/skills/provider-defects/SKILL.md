@@ -1,6 +1,6 @@
 ---
 name: provider-defects
-description: Maintenance ledger of every recorded hole across the provider — `IdpPost`, `Error reading site`, `no replacement role found` delete guard, `responseHeaders` unmodeled, objects with no test file, AI-wave keep-known drift blind spots, unwired `List*` clients, the concurrent site-create subnet-lock 500 flake, and the API key actions spec-vs-server drift (openapi `maxItems: 1` vs any non-empty `actionIds`).
+description: Maintenance ledger of every recorded hole across the provider — `IdpPost`, `Error reading site`, `no replacement role found` delete guard, `responseHeaders` unmodeled, objects with no test file, AI-wave keep-known drift blind spots, unwired `List*` clients, the concurrent site-create subnet-lock 500 flake, the API key actions spec-vs-server drift (openapi `maxItems: 1` vs any non-empty `actionIds`), and the framework set-defaults bug binding SetNestedAttribute defaults (the `ModifyPlan` reconstructions are load-bearing).
 metadata:
   ledger: all pangolin_* objects
 ---
@@ -34,7 +34,8 @@ Each object maps to a ledger section; read the section for its rows, evidence, a
 | `pangolin_virtual_api_key` | §Virtual API key |
 | `pangolin_api_key` | §API key |
 | `pangolin_ai_provider_target` | §AI provider target |
-| `pangolin_resource_ai_provider` | §Resource AI provider |
+| `pangolin_resource_ai_provider` (removed pre-release) | §Resource AI provider (closed — history) |
+| `pangolin_resource` + `pangolin_site_resource` (AI gateway attributes) | §AI gateway attributes |
 | all | §Systemic |
 
 ## Before acting on a row
