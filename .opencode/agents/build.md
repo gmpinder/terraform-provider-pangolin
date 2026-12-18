@@ -8,6 +8,12 @@ permissions:
   - action: edit
     resource: "examples/**"
     effect: allow
+  - action: edit
+    resource: "templates/**"
+    effect: allow
+  - action: edit
+    resource: "README.md"
+    effect: allow
   - action: execute
     resource: "*"
     effect: deny
