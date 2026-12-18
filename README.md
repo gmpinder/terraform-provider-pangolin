@@ -17,7 +17,7 @@ The provider uses Bearer Token authentication as required by the Pangolin Integr
 
 ## Requirements
 
-- [Go](https://golang.org/doc/install) >= 1.24
+- [Go](https://golang.org/doc/install) >= 1.26
 - [Terraform](https://www.terraform.io/downloads.html) >= 1.0
 
 ## Compatibility
@@ -34,6 +34,9 @@ pair, which Pangolin marks `deprecated: true` and stopped returning. Existing
 **state** written by earlier provider releases is migrated automatically on the
 next plan; existing **configs** are not, so a config that sets `http` or
 `protocol` must be rewritten to `mode` when you upgrade.
+
+See the [upgrade guide](docs/guides/upgrade-guide-v2.md) for the full list of
+changes, migration steps, and what is new in 2.x.
 
 ## Building The Provider
 
