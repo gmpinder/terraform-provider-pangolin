@@ -8,7 +8,7 @@
       }
     }
   },
-  // Deny all shell commands except running make and reading git log.
+  // Deny all shell commands except running make, reading git log, and uvx ttok.
   "permissions": [
     {
       "action": "shell",
@@ -38,6 +38,11 @@
     {
       "action": "shell",
       "resource": "gofmt *",
+      "effect": "allow"
+    },
+    {
+      "action": "shell",
+      "resource": "uvx ttok *",
       "effect": "allow"
     },
     {
