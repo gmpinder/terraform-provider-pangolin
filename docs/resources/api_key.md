@@ -3,12 +3,27 @@
 page_title: "pangolin_api_key Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages an organization Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. Managing keys requires a root API token: every route in this family is root-key gated server-side. The api_key attribute holds the composite bearer token <apiKeyId>.<secret> the server authenticates Integration API requests with, and it is handed out exactly once, at create. There is no update endpoint for the key itself, so changing name or org_id replaces the key; only actions updates in place, and when it changes, the apply POSTs the whole set and the server replaces the key's entire grant with it, so any id left out is revoked.
+  Manages a Pangolin Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. Managing keys requires a root token, and the org key listing hides root keys, so this credential is typically bootstrapped once and then used to run everything else.
+  Creating a key sends its name; the server generates the key id and the secret, stores only a hash of the secret, and returns the plaintext exactly once — in that single create call. The provider records the composite bearer the platform authenticates with, key id and secret joined by a dot, in state. When actions are configured, the provider then grants them in a follow-up call that replaces the whole grant; a key with no actions is inert, and a failed grant rolls the new key back by deleting it.
+  Only actions updates in place, and only as a whole-set replacement: every id left out of the next apply is revoked. There is no rename or move endpoint, so the name and the organization force replacement.
+  Reads page the org key list — there is no single-key endpoint — and self-heal a bare secret recorded by older versions into the composite form. Reads also surface the last characters of the secret and the creation time, and the grant listing answers empty for a key with zero actions rather than failing. The delete endpoint is not organization-scoped and deletes the key outright.
+  An imported key records the bearer null: no endpoint returns it after create, so an imported key has no usable bearer and consumers must mint a new one.
+  See Integration API https://docs.pangolin.net/manage/integration-api in the Pangolin documentation.
 ---
 
 # pangolin_api_key (Resource)
 
-Manages an organization Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. Managing keys requires a root API token: every route in this family is root-key gated server-side. The `api_key` attribute holds the composite bearer token `<apiKeyId>.<secret>` the server authenticates Integration API requests with, and it is handed out exactly once, at create. There is no update endpoint for the key itself, so changing `name` or `org_id` replaces the key; only `actions` updates in place, and when it changes, the apply POSTs the whole set and the server replaces the key's entire grant with it, so any id left out is revoked.
+Manages a Pangolin Integration API key: an organization-scoped credential that authenticates requests against the Pangolin Integration API. Managing keys requires a root token, and the org key listing hides root keys, so this credential is typically bootstrapped once and then used to run everything else.
+
+Creating a key sends its name; the server generates the key id and the secret, stores only a hash of the secret, and returns the plaintext exactly once — in that single create call. The provider records the composite bearer the platform authenticates with, key id and secret joined by a dot, in state. When actions are configured, the provider then grants them in a follow-up call that replaces the whole grant; a key with no actions is inert, and a failed grant rolls the new key back by deleting it.
+
+Only actions updates in place, and only as a whole-set replacement: every id left out of the next apply is revoked. There is no rename or move endpoint, so the name and the organization force replacement.
+
+Reads page the org key list — there is no single-key endpoint — and self-heal a bare secret recorded by older versions into the composite form. Reads also surface the last characters of the secret and the creation time, and the grant listing answers empty for a key with zero actions rather than failing. The delete endpoint is not organization-scoped and deletes the key outright.
+
+An imported key records the bearer null: no endpoint returns it after create, so an imported key has no usable bearer and consumers must mint a new one.
+
+See [Integration API](https://docs.pangolin.net/manage/integration-api) in the Pangolin documentation.
 
 ## Example Usage
 
@@ -93,19 +108,19 @@ resource "pangolin_site" "automation" {
 
 ### Required
 
-- `name` (String) The name of the Integration API key. Must be between 1 and 255 characters. There is no update endpoint for the key itself, so changing the name replaces the key.
-- `org_id` (String) The ID of the organization the key belongs to. It is a path component of every key route, and the API has no endpoint to move a key between organizations, so changing it replaces the key.
+- `name` (String) The name of the Integration API key. Must be between 1 and 255 characters. Changing the name replaces the key.
+- `org_id` (String) The ID of the organization the key belongs to. There is no endpoint to move a key between organizations, so changing it replaces the key.
 
 ### Optional
 
-- `actions` (Set of String) The action ids granted to the key. When `actions` changes, the apply POSTs the whole set and the server replaces the key's entire grant with it, so any id left out is revoked. The set must hold at least one id: the server answers an empty set with 400 and this provider rejects it at plan time, so revoking every action is not expressible. Removing the attribute from the config is a no-op that keeps the key's existing grant.
+- `actions` (Set of String) The action ids granted to the key. The whole set is replaced on every change, so any id left out is revoked; at least one id is required.
 
 ### Read-Only
 
-- `api_key` (String, Sensitive) The composite bearer token for Integration API requests, in the form `<apiKeyId>.<secret>`: the server splits the Bearer token on the dot and verifies the two halves separately, so neither half may contain one — the server's id and secret generators guarantee that. It is handed out exactly once, at create: no later read, refresh, or import ever returns it, so state keeps the value create recorded. An imported key records it null and therefore yields no usable bearer: consumers must mint a new key to authenticate with it.
-- `created_at` (String) The creation time of the key: the ISO-8601 string the server returns, for example 2026-12-15T05:12:17.820Z, not epoch milliseconds.
-- `id` (String) The ID of the Integration API key (the server's apiKeyId), assigned by the server. This is the identifier `terraform import` accepts.
-- `last_chars` (String) The last four characters of the plaintext key, as returned by the server. Useful for recognizing which plaintext belongs to a key without exposing it.
+- `api_key` (String, Sensitive) The composite bearer token `<apiKeyId>.<secret>` for Integration API requests. It is handed out exactly once, at create; an imported key records it null and has no usable bearer.
+- `created_at` (String) The creation time of the key, as the ISO-8601 string the server returns.
+- `id` (String) The ID of the Integration API key, assigned by the server. It is also the import identifier.
+- `last_chars` (String) The last four characters of the plaintext key, for recognizing it without exposing it.
 
 ## Import
 

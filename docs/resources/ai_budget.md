@@ -3,12 +3,24 @@
 page_title: "pangolin_ai_budget Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages an organization AI spend budget: a cap of amount unit per period, optionally scoped to one AI provider, AI model, resource, site resource, role, or virtual API key. At most one scope attribute may be set; leaving all of them out makes the budget org-wide. A scope may hold only one budget per (unit, period) pair, so a duplicate answers 409.
+  Manages a Pangolin AI budget: a cap on spend or token usage enforced by the AI gateway, scoped to one target — the whole organization, a single AI provider, model, resource, site resource, role, or virtual API key. A budget caps usage as measured by the gateway: token budgets count model usage, spend budgets count usd. A budget declares the amount, what it counts (usd or tokens), how often the cap resets, and whether hitting the cap blocks requests or only warns. The enforcement mode decides that blocking behavior, and the enabled flag pauses enforcement without deleting the budget. Every scope id references another construct, and the org-wide budget is the zero-scope shape.
+  Creating a budget sends the cap and at most one scope attribute; the provider rejects multiple scopes at plan time and the server mirrors the rule. The server defaults the reset period to monthly and the enforcement to hard, and it enforces one budget per scope, unit, and period pair — a duplicate is rejected. Leaving every scope attribute out makes the budget org-wide.
+  Updates change the budget in place, including the scope: all scope attributes are gated into one update body, so switching a budget from one target to another sends the new scope and clears the old one atomically. Only the organization forces replacement.
+  Reads re-fetch the budget row, and a null scope column renders as a null attribute; a budget that disappears out of band leaves state with a warning. Deleting the budget removes the cap; deleting a budget that is already gone is not an error.
+  See Budgets https://docs.pangolin.net/manage/ai/budgets in the Pangolin documentation.
 ---
 
 # pangolin_ai_budget (Resource)
 
-Manages an organization AI spend budget: a cap of `amount` `unit` per `period`, optionally scoped to one AI provider, AI model, resource, site resource, role, or virtual API key. At most one scope attribute may be set; leaving all of them out makes the budget org-wide. A scope may hold only one budget per `(unit, period)` pair, so a duplicate answers `409`.
+Manages a Pangolin AI budget: a cap on spend or token usage enforced by the AI gateway, scoped to one target — the whole organization, a single AI provider, model, resource, site resource, role, or virtual API key. A budget caps usage as measured by the gateway: token budgets count model usage, spend budgets count usd. A budget declares the amount, what it counts (usd or tokens), how often the cap resets, and whether hitting the cap blocks requests or only warns. The enforcement mode decides that blocking behavior, and the enabled flag pauses enforcement without deleting the budget. Every scope id references another construct, and the org-wide budget is the zero-scope shape.
+
+Creating a budget sends the cap and at most one scope attribute; the provider rejects multiple scopes at plan time and the server mirrors the rule. The server defaults the reset period to monthly and the enforcement to hard, and it enforces one budget per scope, unit, and period pair — a duplicate is rejected. Leaving every scope attribute out makes the budget org-wide.
+
+Updates change the budget in place, including the scope: all scope attributes are gated into one update body, so switching a budget from one target to another sends the new scope and clears the old one atomically. Only the organization forces replacement.
+
+Reads re-fetch the budget row, and a null scope column renders as a null attribute; a budget that disappears out of band leaves state with a warning. Deleting the budget removes the cap; deleting a budget that is already gone is not an error.
+
+See [Budgets](https://docs.pangolin.net/manage/ai/budgets) in the Pangolin documentation.
 
 ## Example Usage
 

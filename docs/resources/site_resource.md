@@ -3,12 +3,27 @@
 page_title: "pangolin_site_resource Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages a site resource (Host or CIDR mode).
+  Manages a Pangolin site resource: a host, CIDR, or inference entry point reachable only from inside sites, through the site-connector tunnels. A site resource names a destination behind one or more sites and grants access to users, roles, and clients; inference-mode site resources are the organization public inference endpoints the AI gateway serves.
+  Creating a site resource registers it with the attached sites, the destination, the access lists, and the port controls. The create call does not carry the enabled flag — the server create endpoint rejects it — so a resource created with enabled = false stays enabled on the server until the next apply, when the refresh exposes the default and the in-place update applies it; for inference resources the provider also writes the AI provider attachments through the attachment endpoint, the only write path that honors the per-attachment access mode and enabled flag. The server generates the human-readable nice id.
+  In inference mode the server forces the port controls and the ICMP setting and drops the site attachment requirement, because inference traffic arrives through the gateway rather than the site tunnels. Changing the attached sites forces replacement. Updates resend the site attachments on every apply, which is what keeps inference resources unattached on the server, and the AI attachment set is written only when it changes — a failed write leaves state untouched so the next apply reconciles it.
+  The access lists and attachments all reference other constructs by id: sites, roles, users, clients, and AI providers in the same organization. Reads scan the organization site-resource list — Pangolin has no single-resource endpoint — plus the access lists and the AI attachments.
+  Deleting the site resource removes it from the sites.
+  See Understanding Resources https://docs.pangolin.net/manage/resources/understanding-resources in the Pangolin documentation.
 ---
 
 # pangolin_site_resource (Resource)
 
-Manages a site resource (Host or CIDR mode).
+Manages a Pangolin site resource: a host, CIDR, or inference entry point reachable only from inside sites, through the site-connector tunnels. A site resource names a destination behind one or more sites and grants access to users, roles, and clients; inference-mode site resources are the organization public inference endpoints the AI gateway serves.
+
+Creating a site resource registers it with the attached sites, the destination, the access lists, and the port controls. The create call does not carry the enabled flag — the server create endpoint rejects it — so a resource created with `enabled = false` stays enabled on the server until the next apply, when the refresh exposes the default and the in-place update applies it; for inference resources the provider also writes the AI provider attachments through the attachment endpoint, the only write path that honors the per-attachment access mode and enabled flag. The server generates the human-readable nice id.
+
+In inference mode the server forces the port controls and the ICMP setting and drops the site attachment requirement, because inference traffic arrives through the gateway rather than the site tunnels. Changing the attached sites forces replacement. Updates resend the site attachments on every apply, which is what keeps inference resources unattached on the server, and the AI attachment set is written only when it changes — a failed write leaves state untouched so the next apply reconciles it.
+
+The access lists and attachments all reference other constructs by id: sites, roles, users, clients, and AI providers in the same organization. Reads scan the organization site-resource list — Pangolin has no single-resource endpoint — plus the access lists and the AI attachments.
+
+Deleting the site resource removes it from the sites.
+
+See [Understanding Resources](https://docs.pangolin.net/manage/resources/understanding-resources) in the Pangolin documentation.
 
 ## Example Usage
 
@@ -69,15 +84,15 @@ resource "pangolin_ai_provider" "inference" {
 
 ### Optional
 
-- `ai_providers` (Attributes Set) AI provider attachments for this site resource. Only valid when `mode` is `inference`; the server rejects attachments on any other mode with "AI providers can only be attached to inference-mode resources". This is a set: entry order in config carries no meaning, and the server's list endpoints return attachments in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. Each entry attaches one AI provider, and the whole set is replaced on every change with a single set call. Entries must carry unique `provider_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every attachment. A listed provider must exist in the site resource's organization and be enabled, else the server answers "One or more AI providers were not found in this organization" or "AI provider with ID %d is disabled". Omitted `access_mode` and `enabled` land in state as the server-normalized defaults `inherit` and `true`. (see [below for nested schema](#nestedatt--ai_providers))
+- `ai_providers` (Attributes Set) AI provider attachments for this site resource. Only valid when `mode` is `inference`; the whole set is replaced on every change. (see [below for nested schema](#nestedatt--ai_providers))
 - `alias` (String) The alias for the resource.
 - `client_ids` (List of Number) The list of client IDs allowed to access this resource.
 - `destination` (String) The destination address or CIDR. Required when `mode` is `host` or `cidr`; inference-mode resources carry none.
-- `disable_icmp` (Boolean) Whether to disable ICMP for this resource. In `inference` mode the server forces this to `true` on both create and update, so a config that omits the field converges to that forced value while a config that sets it explicitly is sent as-is and drifts from the server's forced value; that drift is the server's arbitration, not a provider bug.
+- `disable_icmp` (Boolean) Whether to disable ICMP for this resource. In `inference` mode the server forces this to `true`.
 - `enabled` (Boolean) Whether the resource is enabled.
 - `role_ids` (List of Number) The list of role IDs allowed to access this resource.
 - `site_ids` (List of Number) The IDs of the sites the resource attaches to. Required when `mode` is `host` or `cidr`; inference-mode resources carry none.
-- `tcp_port_range_string` (String) The TCP port range allowed (e.g., '80,443' or '*'). Defaults to blocking traffic. In `inference` mode the server forces this to '443,80' on both create and update, so a config that omits the field converges to that forced value while a config that sets it explicitly is sent as-is and drifts from the server's forced value; that drift is the server's arbitration, not a provider bug.
+- `tcp_port_range_string` (String) The TCP port range allowed (e.g., '80,443' or '*'). Defaults to blocking traffic. In `inference` mode the server forces '443,80'.
 - `udp_port_range_string` (String) The UDP port range allowed (e.g., '53' or '*'). Defaults to blocking traffic.
 - `user_ids` (List of String) The list of user IDs allowed to access this resource.
 
@@ -91,7 +106,7 @@ resource "pangolin_ai_provider" "inference" {
 
 Required:
 
-- `provider_id` (Number) The ID of the AI provider to attach. Must be a positive integer naming an AI provider in the site resource's organization; the provider must itself be enabled, else the server answers "One or more AI providers were not found in this organization" or "AI provider with ID %d is disabled".
+- `provider_id` (Number) The ID of the AI provider to attach. Must be a positive integer naming an enabled AI provider in the site resource's organization.
 
 Optional:
 

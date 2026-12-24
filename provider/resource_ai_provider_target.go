@@ -59,7 +59,7 @@ func (r *aiProviderTargetResource) Metadata(_ context.Context, req resource.Meta
 
 func (r *aiProviderTargetResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Manages a target of an AI provider in target routing mode.",
+		MarkdownDescription: "Manages a target of a Pangolin AI provider in target-routing mode: one upstream endpoint behind a custom provider whose targets are the upstreams themselves — the shape a locally hosted model uses. A target names an IP and port behind a site, the protocol and priority used to reach it, optional path and rewrite rules, and an optional health check. The method is the protocol used to reach the target and defaults to https; priority runs from 1 to 1000 and the higher value wins when several targets match a request. Multiple targets per provider get distinct ids; there is no upsert, and enabling a health check requires a non-blank hostname.\n\nCreating a target is gated by the provider: it must exist, use target routing mode, and be of type custom, and the site must belong to the provider organization. The server allocates the port the target is reached on at the site — null for local sites — and seeds the health status, which probes move later.\n\nUpdates replace the target through a body that sends explicit nulls for every optional value the server would otherwise retain, so removals from configuration are honored; the health status and the allocated port are refreshed from the response. The provider and the site force replacement, because Pangolin has no endpoint to re-parent a target.\n\nReads re-fetch the target row, including the allocated port and the current health; a target that disappears out of band leaves state with a warning. Deleting the target removes one endpoint from the provider rotation; deleting a target that is already gone is not an error.\n\nSee [Provider Configuration](https://docs.pangolin.net/manage/ai/providers/configuration) in the Pangolin documentation.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.Int64Attribute{
 				Computed:            true,
@@ -70,7 +70,7 @@ func (r *aiProviderTargetResource) Schema(_ context.Context, _ resource.SchemaRe
 			},
 			"provider_id": schema.Int64Attribute{
 				Required:            true,
-				MarkdownDescription: "The ID of the AI provider this target belongs to. The provider must use target routing mode and be of type \"custom\"; the server answers 400 \"Only custom AI providers support targets\" for any other provider type.",
+				MarkdownDescription: "The ID of the AI provider this target belongs to. The provider must use target routing mode and be of type `custom`.",
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.RequiresReplace(),
 				},

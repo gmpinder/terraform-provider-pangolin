@@ -3,12 +3,27 @@
 page_title: "pangolin_virtual_api_key Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages an organization virtual API key: a shared secret that authenticates requests against the AI gateway. The plaintext secret is handed out when the key is created and by later reads; update responses omit it, so the stored value is kept. The API assigns the string id, and there is no endpoint to move a key between organizations, so only org_id forces replacement.
+  Manages a Pangolin virtual API key: a scoped bearer key that lets external consumers call the organization public inference resources through the AI gateway without a root credential. A key is scoped either org-wide or to a list of public inference resources, optionally attributed to a user, optionally expired, and optionally emailed to its recipients.
+  Creating a key sends the scope, lifetime, and delivery settings; the server assigns the string id, generates the plaintext secret, and returns it at create and on single reads only — update and list responses omit it, so the stored value is kept across updates. The lifetime is optional: a key without it never expires, and removing it later clears the expiry. Email delivery is one-shot: the addresses are recipients for that request, not stored state, and the server never returns them.
+  The two scope shapes are mutually exclusive: while all_resources is true the server ignores and clears any resource list, and a manual key left without a usable scope is rejected. Updates change the key in place; only the organization forces replacement, because Pangolin has no endpoint to move a key between organizations.
+  Reads refill the secret from single reads and keep the recorded scope known against empty answers, with one exception: an org-wide key settles a non-empty recorded list to empty, so a scope emptied out of band is invisible until the configuration changes. Import passes the string id through unchanged, and the key keeps its scope across imports.
+  Deleting the key revokes it. The scoped resource ids must name inference-mode resources in the same organization.
+  See Virtual API Keys https://docs.pangolin.net/manage/ai/virtual-api-keys in the Pangolin documentation.
 ---
 
 # pangolin_virtual_api_key (Resource)
 
-Manages an organization virtual API key: a shared secret that authenticates requests against the AI gateway. The plaintext `secret` is handed out when the key is created and by later reads; update responses omit it, so the stored value is kept. The API assigns the string `id`, and there is no endpoint to move a key between organizations, so only `org_id` forces replacement.
+Manages a Pangolin virtual API key: a scoped bearer key that lets external consumers call the organization public inference resources through the AI gateway without a root credential. A key is scoped either org-wide or to a list of public inference resources, optionally attributed to a user, optionally expired, and optionally emailed to its recipients.
+
+Creating a key sends the scope, lifetime, and delivery settings; the server assigns the string id, generates the plaintext secret, and returns it at create and on single reads only — update and list responses omit it, so the stored value is kept across updates. The lifetime is optional: a key without it never expires, and removing it later clears the expiry. Email delivery is one-shot: the addresses are recipients for that request, not stored state, and the server never returns them.
+
+The two scope shapes are mutually exclusive: while all_resources is true the server ignores and clears any resource list, and a manual key left without a usable scope is rejected. Updates change the key in place; only the organization forces replacement, because Pangolin has no endpoint to move a key between organizations.
+
+Reads refill the secret from single reads and keep the recorded scope known against empty answers, with one exception: an org-wide key settles a non-empty recorded list to empty, so a scope emptied out of band is invisible until the configuration changes. Import passes the string id through unchanged, and the key keeps its scope across imports.
+
+Deleting the key revokes it. The scoped resource ids must name inference-mode resources in the same organization.
+
+See [Virtual API Keys](https://docs.pangolin.net/manage/ai/virtual-api-keys) in the Pangolin documentation.
 
 ## Example Usage
 
@@ -48,14 +63,14 @@ resource "pangolin_virtual_api_key" "scoped" {
 ### Required
 
 - `name` (String) The name of the virtual API key. Must not be empty.
-- `org_id` (String) The ID of the organization this virtual API key belongs to. The API has no endpoint to move a key between organizations, so changing it replaces the key.
+- `org_id` (String) The ID of the organization this virtual API key belongs to. There is no endpoint to move a key between organizations, so changing it replaces the key.
 
 ### Optional
 
-- `all_resources` (Boolean) Whether the key may be used against every resource in the organization. The server defaults it to false when unset. A manual key must always keep a usable scope, so switching this to `true` in the same apply that empties `resource_ids` is the only way to drop a scope.
+- `all_resources` (Boolean) Whether the key may be used against every resource in the organization. Defaults to false when unset.
 - `description` (String) The description of the virtual API key. Removing it clears the stored description.
-- `emails` (List of String) The addresses the secret is emailed to when `send_email` is set. Accepts at most 20 addresses. These are recipients for that request rather than stored state: the server never returns them, and removing the attribute undoes no mail already sent.
-- `resource_ids` (List of Number) The IDs of the resources the key is scoped to. Emptying the list, or removing the attribute, clears the stored scope only when `all_resources` turns `true` in the same apply: a manual key left with no scope is rejected with `400 Select at least one public inference resource, or enable all public inference resources`. A non-empty list may not be configured while `all_resources` is `true`: the two scopes are mutually exclusive.
+- `emails` (List of String) The addresses the secret is emailed to when `send_email` is set. Accepts at most 20 addresses; the server never returns them, so they are not stored state.
+- `resource_ids` (List of Number) The IDs of the resources the key is scoped to. Mutually exclusive with `all_resources`; a manual key must keep a usable scope, so clearing both in one apply is rejected.
 - `send_email` (Boolean) Asks the server to email the secret to `emails`. The server defaults it to false when unset, which sends no mail.
 - `send_to_attributed_user` (Boolean) Asks the server to email the secret to the attributed user. The server defaults it to false when unset, which sends no mail.
 - `user_id` (String) The ID of the user the key is attributed to. Removing it clears the attribution.

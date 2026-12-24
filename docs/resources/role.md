@@ -3,12 +3,24 @@
 page_title: "pangolin_role Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages an organization role.
+  Manages a Pangolin organization role: an access group the platform identity checks name against when it decides who may reach a resource. A user reaching a resource holds one of the roles listed on it: roles are the access unit the platform evaluates against a session. A role belongs to one organization; its id grants access only to resources in that organization. Roles grant access to resources and site resources, budgets can be scoped to a role, and the organization admin role (id 1) is attached to every resource automatically — it must never be listed on one, which the provider enforces at plan time. Role ids are integers assigned by the server and unique within the organization.
+  Creating a role registers it in the organization with a name and description; the server assigns the role id. Updates change the name and description in place, and the update body carries only those two fields; the organization forces replacement because Pangolin has no endpoint to move a role between organizations.
+  Reads re-fetch the role name and description; the id never changes after create, and a role that disappears out of band leaves state with a warning.
+  Deleting a role is more than a removal: Pangolin reassigns the members of the deleted role to a replacement role, and the provider resolves one per organization — preferring the Member role, then Guest, then the lowest role that is neither Owner nor Admin — and fails loudly when no candidate exists rather than deleting without a reassignment plan. The reassignment happens as part of the delete, so no member is orphaned.
+  See Users and Roles https://docs.pangolin.net/manage/access-control/create-user in the Pangolin documentation.
 ---
 
 # pangolin_role (Resource)
 
-Manages an organization role.
+Manages a Pangolin organization role: an access group the platform identity checks name against when it decides who may reach a resource. A user reaching a resource holds one of the roles listed on it: roles are the access unit the platform evaluates against a session. A role belongs to one organization; its id grants access only to resources in that organization. Roles grant access to resources and site resources, budgets can be scoped to a role, and the organization admin role (id 1) is attached to every resource automatically — it must never be listed on one, which the provider enforces at plan time. Role ids are integers assigned by the server and unique within the organization.
+
+Creating a role registers it in the organization with a name and description; the server assigns the role id. Updates change the name and description in place, and the update body carries only those two fields; the organization forces replacement because Pangolin has no endpoint to move a role between organizations.
+
+Reads re-fetch the role name and description; the id never changes after create, and a role that disappears out of band leaves state with a warning.
+
+Deleting a role is more than a removal: Pangolin reassigns the members of the deleted role to a replacement role, and the provider resolves one per organization — preferring the Member role, then Guest, then the lowest role that is neither Owner nor Admin — and fails loudly when no candidate exists rather than deleting without a reassignment plan. The reassignment happens as part of the delete, so no member is orphaned.
+
+See [Users and Roles](https://docs.pangolin.net/manage/access-control/create-user) in the Pangolin documentation.
 
 ## Example Usage
 

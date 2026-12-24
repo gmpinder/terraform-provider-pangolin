@@ -3,12 +3,24 @@
 page_title: "pangolin_ai_model Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages an AI model allow/block-list entry under an AI provider.
+  Manages a Pangolin AI model entry: one row of a provider model catalog — a model key the upstream understands, for example an OpenAI model name, a display name, and the list the model sits on, allow or block. The entry carries no credentials: the upstream connection belongs to the provider. The list type decides whether the entry permits or denies the model for the resources that select it.
+  Resource model selections draw from these catalogs: a selection names the catalog entry by id, so the entry must exist before resources can select it, and each selection must match the list type of its catalog entry. Entries are unique per provider and model key; the same key may exist under different providers.
+  Creating a model registers it under the provider in a single call. The server enforces uniqueness of the provider and model-key pair — a duplicate key on the same provider is rejected — and defaults the list type to allow when unset. Updates change the entry in place, including the model key itself, though a key change re-runs the uniqueness check. Only the provider forces replacement, because models are created under a provider and the platform enforces the pair uniqueness. The enabled flag turns an entry on or off without deleting it.
+  Reads re-fetch the entry and its timestamps, which are epoch milliseconds; reads keep known values against the server row, and a model that disappears out of band leaves state with a warning. Deleting the model removes it from the catalog and immediately drops every selection that referenced it; separately, a resource loses its selections when the owning attachment leaves select mode.
+  See Model Routing https://docs.pangolin.net/manage/ai/providers/model-routing in the Pangolin documentation.
 ---
 
 # pangolin_ai_model (Resource)
 
-Manages an AI model allow/block-list entry under an AI provider.
+Manages a Pangolin AI model entry: one row of a provider model catalog — a model key the upstream understands, for example an OpenAI model name, a display name, and the list the model sits on, allow or block. The entry carries no credentials: the upstream connection belongs to the provider. The list type decides whether the entry permits or denies the model for the resources that select it.
+
+Resource model selections draw from these catalogs: a selection names the catalog entry by id, so the entry must exist before resources can select it, and each selection must match the list type of its catalog entry. Entries are unique per provider and model key; the same key may exist under different providers.
+
+Creating a model registers it under the provider in a single call. The server enforces uniqueness of the provider and model-key pair — a duplicate key on the same provider is rejected — and defaults the list type to allow when unset. Updates change the entry in place, including the model key itself, though a key change re-runs the uniqueness check. Only the provider forces replacement, because models are created under a provider and the platform enforces the pair uniqueness. The enabled flag turns an entry on or off without deleting it.
+
+Reads re-fetch the entry and its timestamps, which are epoch milliseconds; reads keep known values against the server row, and a model that disappears out of band leaves state with a warning. Deleting the model removes it from the catalog and immediately drops every selection that referenced it; separately, a resource loses its selections when the owning attachment leaves select mode.
+
+See [Model Routing](https://docs.pangolin.net/manage/ai/providers/model-routing) in the Pangolin documentation.
 
 ## Example Usage
 
@@ -46,7 +58,7 @@ resource "pangolin_ai_model" "o1" {
 
 - `model_key` (String) The model identifier the upstream provider understands, for example `gpt-4o`.
 - `name` (String) The display name of the model. Must not be empty.
-- `provider_id` (Number) The ID of the AI provider this model belongs to. Changing the provider replaces the model because models are created under a provider and the server enforces that the (provider, model key) pair is unique.
+- `provider_id` (Number) The ID of the AI provider this model belongs to. Changing the provider replaces the model.
 
 ### Optional
 

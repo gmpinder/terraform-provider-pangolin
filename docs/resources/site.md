@@ -3,12 +3,27 @@
 page_title: "pangolin_site Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages a site.
+  Manages a Pangolin site: a network segment reached through the Pangolin site connector. A site groups the machines behind one connector — an office LAN, a container network, a local development setup — and gives them an address the platform can route to; targets and site resources attach to sites by id.
+  Creating a site registers it in the organization and prepares a connector identity. The site type selects how that identity is registered: for a newt-type site the provider first asks the server for the default connector settings and then sends the connector identity, while the other types register the segment directly. Either way the server allocates the site address and subnet itself under a per-organization lock, so concurrent site creations cannot race for the same network, and it generates the connector id and the connector secret, plus the human-readable nice id when the configuration omits it. When a nice id is configured explicitly, the provider applies it in a follow-up call.
+  Updates change the site name in place. The organization and the site type force replacement: Pangolin has no endpoint to move a site between organizations or to retype one.
+  The connector secret is handed out at create and never returned again, so state keeps the value recorded at create. Reads re-fetch the site row, including the allocated address and subnet; a site that disappears from the API out of band leaves state with a warning.
+  Deleting the site removes it together with its allocation. A connector must connect with the recorded id and secret for the site to carry traffic.
+  See Understanding Sites https://docs.pangolin.net/manage/sites/understanding-sites in the Pangolin documentation.
 ---
 
 # pangolin_site (Resource)
 
-Manages a site.
+Manages a Pangolin site: a network segment reached through the Pangolin site connector. A site groups the machines behind one connector — an office LAN, a container network, a local development setup — and gives them an address the platform can route to; targets and site resources attach to sites by id.
+
+Creating a site registers it in the organization and prepares a connector identity. The site type selects how that identity is registered: for a newt-type site the provider first asks the server for the default connector settings and then sends the connector identity, while the other types register the segment directly. Either way the server allocates the site address and subnet itself under a per-organization lock, so concurrent site creations cannot race for the same network, and it generates the connector id and the connector secret, plus the human-readable nice id when the configuration omits it. When a nice id is configured explicitly, the provider applies it in a follow-up call.
+
+Updates change the site name in place. The organization and the site type force replacement: Pangolin has no endpoint to move a site between organizations or to retype one.
+
+The connector secret is handed out at create and never returned again, so state keeps the value recorded at create. Reads re-fetch the site row, including the allocated address and subnet; a site that disappears from the API out of band leaves state with a warning.
+
+Deleting the site removes it together with its allocation. A connector must connect with the recorded id and secret for the site to carry traffic.
+
+See [Understanding Sites](https://docs.pangolin.net/manage/sites/understanding-sites) in the Pangolin documentation.
 
 ## Example Usage
 

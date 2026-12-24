@@ -3,12 +3,24 @@
 page_title: "pangolin_resource_policy_rules Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages the access rule set of a pangolin_resource's inline access policy as one list attribute. Every write replaces the whole rule set: rules is posted to the policy's set-rules endpoint in a single call, and the server deletes any existing rule absent from the body and inserts the rest. When the parent's mode is http, ssh, rdp, or vnc, this resource and pangolin_rule manage the same server-side rule set: the set-rules endpoint deletes every existing rule absent from its body, including rules created by pangolin_rule, so a parent must not be managed with both constructs — each write removes the other's rules. Inference parents are immune: pangolin_rule rejects them. The instance's id is the parent resource id and the import identifier. The parent's mode must not be tcp or udp: Pangolin accepts policy rules on raw-mode resources but nothing enforces them for raw traffic, so this resource rejects raw-mode parents before any API write.
+  Manages the access-control rule set of the inline access policy that belongs to a Pangolin resource: the batch of allow, drop, and pass entries the platform evaluates against every request, written as one list rather than rule by rule. This construct and pangolin_rule write the same server-side rule set, so a resource must never be managed with both — each write replaces the whole set and removes whatever the other construct created. The rule-set endpoint never touches the policy authentication methods: PIN code, passcode, and basic header auth survive rule-set writes.
+  Creating the rule set resolves the parent resource inline policy first — raw tcp and udp parents are rejected, because the platform does not enforce policy rules for raw traffic — and then posts the whole set in a single call: the server deletes every existing rule absent from the body and mints fresh ids for the rest, which is why rule ids never enter state and read-back order follows configuration order. The server recycles policy ids after deletion, so resource_policy_id is presence-only and resource_policy_nice_id is the stable anchor.
+  Deleting the resource does not merely forget the rules: it clears the policy rule set and resets the apply flag, restoring the fresh inline policy baseline. Updates replace the whole set again; only the parent resource forces replacement, because the policy belongs to the parent. The apply flag is shared with the resource apply_rules attribute — manage it in exactly one place or the two produce a perpetual diff.
+  Reads are keyed on the parent id, and both a missing parent and a missing policy remove the instance from state.
+  See Resource Policies https://docs.pangolin.net/manage/resources/public/resource-policies in the Pangolin documentation.
 ---
 
 # pangolin_resource_policy_rules (Resource)
 
-Manages the access rule set of a `pangolin_resource`'s inline access policy as one list attribute. Every write replaces the whole rule set: `rules` is posted to the policy's set-rules endpoint in a single call, and the server deletes any existing rule absent from the body and inserts the rest. When the parent's `mode` is `http`, `ssh`, `rdp`, or `vnc`, this resource and `pangolin_rule` manage the same server-side rule set: the set-rules endpoint deletes every existing rule absent from its body, including rules created by `pangolin_rule`, so a parent must not be managed with both constructs — each write removes the other's rules. Inference parents are immune: `pangolin_rule` rejects them. The instance's `id` is the parent resource id and the import identifier. The parent's `mode` must not be `tcp` or `udp`: Pangolin accepts policy rules on raw-mode resources but nothing enforces them for raw traffic, so this resource rejects raw-mode parents before any API write.
+Manages the access-control rule set of the inline access policy that belongs to a Pangolin resource: the batch of allow, drop, and pass entries the platform evaluates against every request, written as one list rather than rule by rule. This construct and pangolin_rule write the same server-side rule set, so a resource must never be managed with both — each write replaces the whole set and removes whatever the other construct created. The rule-set endpoint never touches the policy authentication methods: PIN code, passcode, and basic header auth survive rule-set writes.
+
+Creating the rule set resolves the parent resource inline policy first — raw tcp and udp parents are rejected, because the platform does not enforce policy rules for raw traffic — and then posts the whole set in a single call: the server deletes every existing rule absent from the body and mints fresh ids for the rest, which is why rule ids never enter state and read-back order follows configuration order. The server recycles policy ids after deletion, so resource_policy_id is presence-only and resource_policy_nice_id is the stable anchor.
+
+Deleting the resource does not merely forget the rules: it clears the policy rule set and resets the apply flag, restoring the fresh inline policy baseline. Updates replace the whole set again; only the parent resource forces replacement, because the policy belongs to the parent. The apply flag is shared with the resource apply_rules attribute — manage it in exactly one place or the two produce a perpetual diff.
+
+Reads are keyed on the parent id, and both a missing parent and a missing policy remove the instance from state.
+
+See [Resource Policies](https://docs.pangolin.net/manage/resources/public/resource-policies) in the Pangolin documentation.
 
 ## Example Usage
 
@@ -124,14 +136,14 @@ resource "pangolin_resource" "ai_gateway" {
 
 ### Required
 
-- `apply_rules` (Boolean) Whether the policy evaluates its rule set. This writes the inline policy's `applyRules` flag — the same field `pangolin_resource.apply_rules` reflects: the resource GET merges the policy value into the resource row, so a `pangolin_resource` that leaves `apply_rules` unset keeps seeing this value. The flag has two owners — this `apply_rules` and `pangolin_resource.apply_rules` — so manage it in exactly one place: pinning different values in both produces a perpetual diff. Deleting this resource resets the flag to `false` together with the rule set.
-- `resource_id` (Number) The ID of the parent `pangolin_resource` whose inline access policy carries the rules. Changing this value recreates the rule set. The parent must not use a raw proxy mode (`tcp` or `udp`): policy rules are not enforced for raw-mode traffic.
-- `rules` (Attributes List) The rule set, evaluated in ascending `priority` order; the first match decides. Every apply replaces the whole set — the list is posted in one call and the server deletes any existing rule absent from the body, so an empty list clears the policy's rules. On `http`, `ssh`, `rdp`, or `vnc` parents the deleted rules include those created by `pangolin_rule`, so a parent must not be managed with both constructs. Rule ids are server-internal and ephemeral and never enter state. (see [below for nested schema](#nestedatt--rules))
+- `apply_rules` (Boolean) Whether the policy evaluates its rule set. This flag is shared with `pangolin_resource.apply_rules`: manage it in exactly one place, or the two produce a perpetual diff.
+- `resource_id` (Number) The ID of the parent `pangolin_resource` whose inline access policy carries the rules. Changing this value recreates the rule set. The parent must not use a raw proxy mode (`tcp` or `udp`).
+- `rules` (Attributes List) The rule set, evaluated in ascending `priority` order; the first match decides. Every apply replaces the whole set, so an empty list clears the policy's rules. (see [below for nested schema](#nestedatt--rules))
 
 ### Read-Only
 
-- `id` (Number) The parent `pangolin_resource` id. It is also the import identifier: `terraform import pangolin_resource_policy_rules.example <parent-resource-id>`.
-- `resource_policy_id` (Number) The numeric id of the parent's inline access policy, resolved from the parent on every read. The server recycles policy ids after deletion, so this value is not stable across a parent recreate; `resource_policy_nice_id` is the stable anchor.
+- `id` (Number) The parent `pangolin_resource` id. It is also the import identifier.
+- `resource_policy_id` (Number) The numeric id of the parent's inline access policy. The server recycles policy ids, so this value is not stable; `resource_policy_nice_id` is the stable anchor.
 - `resource_policy_nice_id` (String) The unique nice id of the parent's inline access policy.
 
 <a id="nestedatt--rules"></a>
@@ -142,7 +154,7 @@ Required:
 - `action` (String) The action to perform on a match. One of `ACCEPT`, `DROP`, or `PASS`.
 - `match` (String) The category to match on. One of `CIDR`, `IP`, `PATH`, `COUNTRY`, `COUNTRY_IS_NOT`, `ASN`, `REGION`, or `METHOD`.
 - `priority` (Number) The priority to evaluate the rules. Lower number is evaluated first. Must be at least `0`.
-- `value` (String) The value to match, in the format required by `match`: a CIDR for `CIDR`, an IP for `IP`, a URL glob pattern for `PATH`, a country code for `COUNTRY` or `COUNTRY_IS_NOT`, a United Nations region code for `REGION`, an ASN (`AS<n>`, `ALL`, or `AS0`) for `ASN`, or an HTTP method list for `METHOD`.
+- `value` (String) The value to match, in the format required by `match`: a CIDR for `CIDR`, an IP for `IP`, a URL glob for `PATH`, a country code for `COUNTRY` or `COUNTRY_IS_NOT`, a UN region code for `REGION`, an ASN (`AS<n>`, `ALL`, or `AS0`) for `ASN`, or an HTTP method list for `METHOD`.
 
 Optional:
 

@@ -3,12 +3,24 @@
 page_title: "pangolin_rule Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages a rule for a resource. Rules are imported with the identifier resource_id/rule_id: the parent pangolin_resource id, a slash, then the rule's own id.
+  Manages a Pangolin rule: a single block-list entry on a resource that the platform evaluates against every request before it is allowed through. A rule matches requests by origin — CIDR, IP, path, country, ASN, region, or HTTP method — and accepts, drops, or passes the match at a priority; rules evaluate in ascending priority order and the first match decides, with disabled rules skipped. The value format is dictated by the match category, and the server rejects a mismatch.
+  Creating a rule checks the parent first: rules exist only for http, ssh, rdp, and vnc resources, and the provider rejects inference parents before any write, pointing them at pangolin_resource_policy_rules instead; raw tcp and udp parents are rejected too. The rule is then created under the resource in a single call, and the server validates the match value against the chosen category.
+  Updates change the rule in place; the parent resource forces replacement. Pangolin has no single-rule read endpoint, so reads page the parent rule list and scan for the rule. Import takes the parent resource id and the rule id, so the parent must exist first, and a rule that disappears out of band leaves state with a warning.
+  Deleting the rule removes it from the resource; deleting a rule that is already gone is not an error. Rules are only evaluated while the resource applies its rule set, and a resource must never be managed with both pangolin_rule and pangolin_resource_policy_rules: each construct writes the same rule set whole, so one erases the rules of the other.
+  See Rules https://docs.pangolin.net/manage/access-control/rules in the Pangolin documentation.
 ---
 
 # pangolin_rule (Resource)
 
-Manages a rule for a resource. Rules are imported with the identifier `resource_id/rule_id`: the parent `pangolin_resource` id, a slash, then the rule's own id.
+Manages a Pangolin rule: a single block-list entry on a resource that the platform evaluates against every request before it is allowed through. A rule matches requests by origin — CIDR, IP, path, country, ASN, region, or HTTP method — and accepts, drops, or passes the match at a priority; rules evaluate in ascending priority order and the first match decides, with disabled rules skipped. The value format is dictated by the match category, and the server rejects a mismatch.
+
+Creating a rule checks the parent first: rules exist only for http, ssh, rdp, and vnc resources, and the provider rejects inference parents before any write, pointing them at pangolin_resource_policy_rules instead; raw tcp and udp parents are rejected too. The rule is then created under the resource in a single call, and the server validates the match value against the chosen category.
+
+Updates change the rule in place; the parent resource forces replacement. Pangolin has no single-rule read endpoint, so reads page the parent rule list and scan for the rule. Import takes the parent resource id and the rule id, so the parent must exist first, and a rule that disappears out of band leaves state with a warning.
+
+Deleting the rule removes it from the resource; deleting a rule that is already gone is not an error. Rules are only evaluated while the resource applies its rule set, and a resource must never be managed with both pangolin_rule and pangolin_resource_policy_rules: each construct writes the same rule set whole, so one erases the rules of the other.
+
+See [Rules](https://docs.pangolin.net/manage/access-control/rules) in the Pangolin documentation.
 
 ## Example Usage
 
@@ -61,8 +73,8 @@ resource "pangolin_resource" "example" {
 - `action` (String) The action to perform on a match. One of `ACCEPT`, `DROP`, or `PASS`.
 - `match` (String) The category to match on. One of `CIDR`, `IP`, `PATH`, `COUNTRY`, `COUNTRY_IS_NOT`, `ASN`, `REGION`, or `METHOD`.
 - `priority` (Number) The priority to evaluate the rules. Lower number is evaluated first.
-- `resource_id` (Number) The ID of the parent `pangolin_resource` this rule belongs to. Changing this value recreates the rule. The parent's `mode` must be one of `http`, `ssh`, `rdp`, or `vnc`: Pangolin evaluates rules only for those modes, so rules on `inference`, `tcp`, or `udp` parents are rejected at apply time. For `inference` parents, use `pangolin_resource_policy_rules` instead.
-- `value` (String) The value to match, in the format required by `match`: a CIDR for `CIDR`, an IP for `IP`, a URL glob pattern for `PATH`, a country code for `COUNTRY` or `COUNTRY_IS_NOT`, a United Nations region code for `REGION`, an ASN (`AS<n>`, `ALL`, or `AS0`) for `ASN`, or an HTTP method list for `METHOD`.
+- `resource_id` (Number) The ID of the parent `pangolin_resource`. Changing this value recreates the rule. The parent's `mode` must be `http`, `ssh`, `rdp`, or `vnc`; for `inference` parents, use `pangolin_resource_policy_rules`.
+- `value` (String) The value to match, in the format required by `match`: a CIDR for `CIDR`, an IP for `IP`, a URL glob for `PATH`, a country code for `COUNTRY` or `COUNTRY_IS_NOT`, a UN region code for `REGION`, an ASN (`AS<n>`, `ALL`, or `AS0`) for `ASN`, or an HTTP method list for `METHOD`.
 
 ### Optional
 

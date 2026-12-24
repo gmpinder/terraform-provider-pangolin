@@ -3,12 +3,27 @@
 page_title: "pangolin_resource Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages an app-style resource (HTTP/TCP/UDP).
+  Manages a Pangolin resource: an entry point published through the Pangolin relay and fronted by the platform identity-aware access rules. A resource names one application — an HTTP site, an SSH, RDP, or VNC server, a raw TCP or UDP port, or an inference endpoint — and declares how visitors reach it: the domain and subdomain or the proxy port, SSL, sticky sessions, and the path visitors are sent to after authentication.
+  Creating a resource registers it in the organization and, in the same call, creates the inline access policy that belongs to it: the policy that carries the access rules, the SSO settings, and the authentication methods. The provider then applies the remaining configuration in follow-up calls: the email whitelist when the gate is on, the roles and users granted SSO access, the AI provider attachments and model selections for inference resources, and the write-only authentication methods — PIN code, passcode, and basic header auth. The server generates the human-readable nice id when the configuration omits it and attaches the organization admin role automatically, which is why the admin role id may never be listed.
+  Everything except the organization and the mode updates in place; both force replacement because Pangolin has no endpoint to re-mode or re-home a resource. Attribute removal is honored server-side: clearable strings are sent as explicit nulls, list attributes are rewritten whole, and each authentication method re-applies only when its version attribute is bumped.
+  Reads re-fetch the resource row, the whitelist while the gate is on, the access lists, and the AI attachments; the authentication methods are write-only and never returned.
+  Deleting the resource removes it together with its inline policy.
+  See Understanding Resources https://docs.pangolin.net/manage/resources/understanding-resources in the Pangolin documentation.
 ---
 
 # pangolin_resource (Resource)
 
-Manages an app-style resource (HTTP/TCP/UDP).
+Manages a Pangolin resource: an entry point published through the Pangolin relay and fronted by the platform identity-aware access rules. A resource names one application — an HTTP site, an SSH, RDP, or VNC server, a raw TCP or UDP port, or an inference endpoint — and declares how visitors reach it: the domain and subdomain or the proxy port, SSL, sticky sessions, and the path visitors are sent to after authentication.
+
+Creating a resource registers it in the organization and, in the same call, creates the inline access policy that belongs to it: the policy that carries the access rules, the SSO settings, and the authentication methods. The provider then applies the remaining configuration in follow-up calls: the email whitelist when the gate is on, the roles and users granted SSO access, the AI provider attachments and model selections for inference resources, and the write-only authentication methods — PIN code, passcode, and basic header auth. The server generates the human-readable nice id when the configuration omits it and attaches the organization admin role automatically, which is why the admin role id may never be listed.
+
+Everything except the organization and the mode updates in place; both force replacement because Pangolin has no endpoint to re-mode or re-home a resource. Attribute removal is honored server-side: clearable strings are sent as explicit nulls, list attributes are rewritten whole, and each authentication method re-applies only when its version attribute is bumped.
+
+Reads re-fetch the resource row, the whitelist while the gate is on, the access lists, and the AI attachments; the authentication methods are write-only and never returned.
+
+Deleting the resource removes it together with its inline policy.
+
+See [Understanding Resources](https://docs.pangolin.net/manage/resources/understanding-resources) in the Pangolin documentation.
 
 ## Example Usage
 
@@ -289,8 +304,8 @@ resource "pangolin_resource" "example" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `ai_models` (Attributes Set) AI model selections for this resource. Only valid when `mode` is `inference` and at least one `ai_providers` entry uses `access_mode = "select"`; the server rejects model lists otherwise with "AI model lists are only supported on inference-mode resources" or "Set at least one attached AI provider to select mode before managing model lists", and it enforces that select-mode requirement even for an empty list. This is a set: entry order in config carries no meaning, and the server's list endpoints return selections in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. The whole set is replaced on every change with a single set call. Entries must carry unique `model_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every selection. Each `list_type` is pinned by the model's provider-catalog entry: a mismatch is rejected with "Model %d must use listType ... to match the provider catalog entry". (see [below for nested schema](#nestedatt--ai_models))
-- `ai_providers` (Attributes Set) AI provider attachments for this resource. Only valid when `mode` is `inference`; the server rejects attachments on any other mode with "AI providers can only be attached to inference-mode resources". This is a set: entry order in config carries no meaning, and the server's list endpoints return attachments in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. Each entry attaches one AI provider, and the whole set is replaced on every change with a single set call, so entries need no `depends_on` between them. Entries must carry unique `provider_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every attachment. A listed provider must exist in the resource's organization and be enabled, else the server answers "One or more AI providers were not found in this organization" or "AI provider with ID %d is disabled". Omitted `access_mode` and `enabled` land in state as the server-normalized defaults `inherit` and `true`. (see [below for nested schema](#nestedatt--ai_providers))
+- `ai_models` (Attributes Set) AI model selections for this resource. Only valid when `mode` is `inference` and at least one `ai_providers` entry uses `access_mode = "select"`; the whole set is replaced on every change. (see [below for nested schema](#nestedatt--ai_models))
+- `ai_providers` (Attributes Set) AI provider attachments for this resource. Only valid when `mode` is `inference`; the whole set is replaced on every change, so entries need no `depends_on` between them. (see [below for nested schema](#nestedatt--ai_providers))
 - `apply_rules` (Boolean) Apply block list rules.
 - `basic_auth_wo` (Attributes, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only basic header-authentication credential (username/password) validated on each request. Not stored in state or plan; bump `basic_auth_wo_version` to re-apply or clear it. (see [below for nested schema](#nestedatt--basic_auth_wo))
 - `basic_auth_wo_version` (Number) Update trigger for `basic_auth_wo`: bump to re-apply the credential after editing it, or to clear it by removing the attribute.
@@ -309,12 +324,12 @@ resource "pangolin_resource" "example" {
 - `post_auth_path` (String) The HTTP path of the resource to shared. Requires `mode` to be an HTTP mode.
 - `proxy_port` (Number) The port to proxy if `mode` is `tcp` or `udp`
 - `proxy_protocol` (Boolean) Enable the proxy protocol.
-- `proxy_protocol_version` (Number) Version 1 is text-based and widely supported. Version 2 is binary and more efficient but less compatible. Make sure servers transport is added to dynamic config.
-- `roles` (List of Number) A list of role IDs to give access to the resource. Pangolin attaches the organization's admin role to every resource automatically, so do not list it: the plan-time validator rejects the admin role id.
+- `proxy_protocol_version` (Number) The PROXY protocol version: 1 (text-based, widely supported) or 2 (binary, more efficient). Requires the servers transport to be added to dynamic config.
+- `roles` (List of Number) A list of role IDs to give access to the resource. Pangolin attaches the admin role automatically; the plan-time validator rejects listing it.
 - `ssl` (Boolean) Enable SSL for the resource.
 - `sso` (Boolean) Allow Pangolin SSO auth.
 - `sticky_session` (Boolean) Whether or not to enable sticky sessions. Requires `mode` to be an HTTP mode.
-- `subdomain` (String) The subdomain for the resource. Requires `mode` to be an HTTP mode. Removing this attribute re-addresses the resource to the domain's base address; the update fails if that address is reserved (for example, the dashboard) or already used by another resource.
+- `subdomain` (String) The subdomain for the resource. Requires `mode` to be an HTTP mode. Removing it re-addresses the resource to the domain's base address.
 - `tls_server_name` (String) The hostname expected by the SSL endpoint
 - `users` (List of String) A list of user IDs to give access to the resource.
 
@@ -327,7 +342,7 @@ resource "pangolin_resource" "example" {
 
 Required:
 
-- `list_type` (String) Which of the owning provider's model lists the selection applies to: `allow` or `block`. Must match the model's provider-catalog entry, else the server answers "Model %d must use listType ... to match the provider catalog entry".
+- `list_type` (String) Which of the owning provider's model lists the selection applies to: `allow` or `block`. It must match the model's provider-catalog entry.
 - `model_id` (Number) The ID of the AI model to select. Must be a positive integer naming a catalog model on a `select`-mode AI provider attached to this resource.
 
 
@@ -336,11 +351,11 @@ Required:
 
 Required:
 
-- `provider_id` (Number) The ID of the AI provider to attach. Must be a positive integer naming an AI provider in the resource's organization; the provider must itself be enabled, else the server answers "One or more AI providers were not found in this organization" or "AI provider with ID %d is disabled".
+- `provider_id` (Number) The ID of the AI provider to attach. Must be a positive integer naming an enabled AI provider in the resource's organization.
 
 Optional:
 
-- `access_mode` (String) How the attachment consumes model lists. `inherit` uses the provider's own allow/block model lists; `select` uses the models chosen on this resource through `ai_models`, and managing model lists requires at least one `select`-mode attachment. Defaults to `inherit`.
+- `access_mode` (String) How the attachment consumes model lists: `inherit` uses the provider's own allow/block lists, `select` uses the models chosen through `ai_models`. Defaults to `inherit`.
 - `enabled` (Boolean) Whether this attachment is active. Defaults to `true`. This is the attachment's own flag, independent of the AI provider's enabled state.
 
 

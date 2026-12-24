@@ -3,12 +3,24 @@
 page_title: "pangolin_ai_provider Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages an organization AI provider.
+  Manages a Pangolin organization AI provider: an upstream language-model endpoint — a hosted service or a custom one — that inference resources attach to and the AI gateway routes model traffic through. A provider declares its type, upstream URL, credentials, the API capabilities it exposes, and how requests are routed: to the upstream URL, or to a list of targets for a locally hosted model. The routing mode also decides which targets may be attached.
+  Creating a provider registers it in the organization; the server generates the human-readable nice id, resolves the default capability set for known provider types, and requires an upstream URL for every URL-routed type. The API key is sent once and echoed back by the server in plaintext on create and single reads, while the key listing omits it; the provider treats the configuration as the owner of the key, so removing it from configuration forgets the key in state without touching the stored one.
+  Updates change the provider in place, including key rotation — only a changed, known key is sent, never a blank. The organization and the type force replacement: Pangolin has no endpoint to retype a provider or move one between organizations.
+  Reads re-fetch the provider row, including the last characters of the stored key for recognition and the effective upstream URL the relay actually uses; import seeds the API key through a single read, and headers cleared out of band keep their recorded values in state until the configuration changes. Attachments on resources and site resources must name an enabled provider in the same organization.
+  See AI Providers https://docs.pangolin.net/manage/ai/providers/overview in the Pangolin documentation.
 ---
 
 # pangolin_ai_provider (Resource)
 
-Manages an organization AI provider.
+Manages a Pangolin organization AI provider: an upstream language-model endpoint — a hosted service or a custom one — that inference resources attach to and the AI gateway routes model traffic through. A provider declares its type, upstream URL, credentials, the API capabilities it exposes, and how requests are routed: to the upstream URL, or to a list of targets for a locally hosted model. The routing mode also decides which targets may be attached.
+
+Creating a provider registers it in the organization; the server generates the human-readable nice id, resolves the default capability set for known provider types, and requires an upstream URL for every URL-routed type. The API key is sent once and echoed back by the server in plaintext on create and single reads, while the key listing omits it; the provider treats the configuration as the owner of the key, so removing it from configuration forgets the key in state without touching the stored one.
+
+Updates change the provider in place, including key rotation — only a changed, known key is sent, never a blank. The organization and the type force replacement: Pangolin has no endpoint to retype a provider or move one between organizations.
+
+Reads re-fetch the provider row, including the last characters of the stored key for recognition and the effective upstream URL the relay actually uses; import seeds the API key through a single read, and headers cleared out of band keep their recorded values in state until the configuration changes. Attachments on resources and site resources must name an enabled provider in the same organization.
+
+See [AI Providers](https://docs.pangolin.net/manage/ai/providers/overview) in the Pangolin documentation.
 
 ## Example Usage
 
@@ -57,18 +69,18 @@ resource "pangolin_ai_provider" "custom" {
 
 - `name` (String) The name of the AI provider. Must not be empty.
 - `org_id` (String) The ID of the organization this AI provider belongs to.
-- `type` (String) The type of the AI provider. Changing the type replaces the provider because the API treats it as immutable.
+- `type` (String) The type of the AI provider. Changing the type replaces the provider.
 
 ### Optional
 
-- `api_key` (String, Sensitive) The upstream API key. Rotating the value sends the new key to the API. The configuration owns this attribute: the stored key the server echoes back on read never refills state, so removing the attribute forgets the key in state and leaves the stored key untouched.
-- `auth_type` (String) How the relay authenticates to the upstream provider. Resolved by the server from the provider type when unset.
-- `capabilities` (List of String) The API capabilities the provider exposes. Known provider types resolve to their default capability set when unset; a list set in the config must carry at least one capability.
+- `api_key` (String, Sensitive) The upstream API key. The configuration owns this attribute: removing it forgets the key in state while leaving the stored key on the server.
+- `auth_type` (String) How the relay authenticates to the upstream provider. Resolved from the provider type when unset.
+- `capabilities` (List of String) The API capabilities the provider exposes; known provider types resolve to a default set when unset. Must carry at least one capability.
 - `enabled` (Boolean) Whether the AI provider is enabled. Defaults to true.
-- `headers` (Attributes List) Extra HTTP headers the relay forwards to the upstream provider. Values are stored by the server encrypted but returned in plaintext on read, so they are marked sensitive. (see [below for nested schema](#nestedatt--headers))
+- `headers` (Attributes List) Extra HTTP headers the relay forwards to the upstream provider. Values are returned in plaintext on read, so they are marked sensitive. (see [below for nested schema](#nestedatt--headers))
 - `routing_mode` (String) How requests are routed (url or target). Only custom providers may use target.
 - `skip_tls_verification` (Boolean) Whether the relay skips TLS verification of the upstream provider. Defaults to false.
-- `upstream_url` (String) The upstream URL of the AI provider. Known provider types resolve to the provider's default endpoint when unset. A custom provider in target routing mode resolves to no URL: the server clears the stored value.
+- `upstream_url` (String) The upstream URL of the AI provider. Known provider types resolve to their default endpoint when unset; a target-mode provider stores no URL — the server clears the stored value.
 
 ### Read-Only
 
@@ -76,7 +88,7 @@ resource "pangolin_ai_provider" "custom" {
 - `created_at` (Number) Creation time of the AI provider, in epoch milliseconds.
 - `effective_upstream_url` (String) The upstream URL the relay actually uses.
 - `id` (Number) The ID of the AI provider.
-- `nice_id` (String) The human-readable ID of the AI provider. The server auto-generates it and it can be changed via the API.
+- `nice_id` (String) The human-readable ID of the AI provider, auto-generated by the server.
 - `updated_at` (Number) Last update time of the AI provider, in epoch milliseconds.
 
 <a id="nestedatt--headers"></a>

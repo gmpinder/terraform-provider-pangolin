@@ -3,12 +3,24 @@
 page_title: "pangolin_idp Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages a global OIDC Identity Provider.
+  Manages a Pangolin global OIDC identity provider: the login provider the platform authenticates single-sign-on users against. The provider carries the OIDC wiring — client id and secret, authorization and token URLs, the identifier, email, and name paths, the scopes — plus the JMES mappings that turn a user claim into an organization role or organization membership, and the auto-provisioning toggle. The client secret is stored encrypted and returned in plaintext on the wire, so state holds the live plaintext and Sensitive masks display only.
+  Creating an identity provider is two calls: the OIDC configuration is created first — the create endpoint carries no mapping fields — and the role and organization mappings are applied in a follow-up that can fail without failing the create. The server generates the redirect URL users are sent to and returns it once; it also seeds the two mappings server-side. The redirect URL is never returned by any read, so state keeps the create-time value and an imported provider records it unset.
+  Updates send the whole OIDC configuration; omitted email and name paths keep the values stored on the server, and the provider resends the prior values when an attribute is removed so the configuration converges. No attribute forces replacement.
+  No other construct stores an IdP id: the API skip-to-IdP links are unreachable from Terraform, and the role mapping names roles by JMES string rather than by role id. Deleting the provider removes it — the delete endpoint is generic and can destroy identity providers this construct cannot manage.
+  See OAuth2/OIDC https://docs.pangolin.net/manage/identity-providers/openid-connect in the Pangolin documentation.
 ---
 
 # pangolin_idp (Resource)
 
-Manages a global OIDC Identity Provider.
+Manages a Pangolin global OIDC identity provider: the login provider the platform authenticates single-sign-on users against. The provider carries the OIDC wiring — client id and secret, authorization and token URLs, the identifier, email, and name paths, the scopes — plus the JMES mappings that turn a user claim into an organization role or organization membership, and the auto-provisioning toggle. The client secret is stored encrypted and returned in plaintext on the wire, so state holds the live plaintext and Sensitive masks display only.
+
+Creating an identity provider is two calls: the OIDC configuration is created first — the create endpoint carries no mapping fields — and the role and organization mappings are applied in a follow-up that can fail without failing the create. The server generates the redirect URL users are sent to and returns it once; it also seeds the two mappings server-side. The redirect URL is never returned by any read, so state keeps the create-time value and an imported provider records it unset.
+
+Updates send the whole OIDC configuration; omitted email and name paths keep the values stored on the server, and the provider resends the prior values when an attribute is removed so the configuration converges. No attribute forces replacement.
+
+No other construct stores an IdP id: the API skip-to-IdP links are unreachable from Terraform, and the role mapping names roles by JMES string rather than by role id. Deleting the provider removes it — the delete endpoint is generic and can destroy identity providers this construct cannot manage.
+
+See [OAuth2/OIDC](https://docs.pangolin.net/manage/identity-providers/openid-connect) in the Pangolin documentation.
 
 
 

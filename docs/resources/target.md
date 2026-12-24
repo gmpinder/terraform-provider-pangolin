@@ -3,12 +3,27 @@
 page_title: "pangolin_target Resource - pangolin"
 subcategory: ""
 description: |-
-  Manages a backend target for a resource.
+  Manages a Pangolin target: an upstream address the relay proxies resource traffic to. A target names one backend — an IP and port behind a site — together with the load-balancing method, the request path and rewrite rules, the priority used when several targets match a request, and an optional health check that takes the target out of rotation when it fails. The path and rewrite rules adjust the request the relay sends to the backend, and the enabled flag pauses a target without deleting it. A resource can carry several targets; the priority and the balancing method decide how traffic is spread across them.
+  Creating a target attaches it to a resource and a site in a single call: the resource is the entry point the traffic arrives through, and the site is the network segment where the target address resolves. The server assigns the target id. Health-check settings are sent flattened with the target body when the block is configured. The health check covers the scheme, hostname, port, interval, timeout, and the expected status code, and can forward headers and follow redirects.
+  Updates change the target in place. The resource and the site force replacement, because Pangolin has no endpoint to re-parent a target.
+  Reads re-fetch the target row; the wire response may stringify the health-check headers, and the provider decodes them back into a list on read. The health-check block rebuilds only while the health-check hostname and port are known, and a target that disappears out of band leaves state with a warning.
+  Deleting the target detaches it from the resource; deleting a target that is already gone is not an error.
+  See Targets https://docs.pangolin.net/manage/resources/public/targets in the Pangolin documentation.
 ---
 
 # pangolin_target (Resource)
 
-Manages a backend target for a resource.
+Manages a Pangolin target: an upstream address the relay proxies resource traffic to. A target names one backend — an IP and port behind a site — together with the load-balancing method, the request path and rewrite rules, the priority used when several targets match a request, and an optional health check that takes the target out of rotation when it fails. The path and rewrite rules adjust the request the relay sends to the backend, and the enabled flag pauses a target without deleting it. A resource can carry several targets; the priority and the balancing method decide how traffic is spread across them.
+
+Creating a target attaches it to a resource and a site in a single call: the resource is the entry point the traffic arrives through, and the site is the network segment where the target address resolves. The server assigns the target id. Health-check settings are sent flattened with the target body when the block is configured. The health check covers the scheme, hostname, port, interval, timeout, and the expected status code, and can forward headers and follow redirects.
+
+Updates change the target in place. The resource and the site force replacement, because Pangolin has no endpoint to re-parent a target.
+
+Reads re-fetch the target row; the wire response may stringify the health-check headers, and the provider decodes them back into a list on read. The health-check block rebuilds only while the health-check hostname and port are known, and a target that disappears out of band leaves state with a warning.
+
+Deleting the target detaches it from the resource; deleting a target that is already gone is not an error.
+
+See [Targets](https://docs.pangolin.net/manage/resources/public/targets) in the Pangolin documentation.
 
 ## Example Usage
 
