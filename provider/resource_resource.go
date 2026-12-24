@@ -28,6 +28,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
@@ -71,6 +72,12 @@ type resourceResourceModel struct {
 	Users                 types.List   `tfsdk:"users"`
 	AiProviders           types.Set    `tfsdk:"ai_providers"`
 	AiModels              types.Set    `tfsdk:"ai_models"`
+	PinCodeWo             types.String `tfsdk:"pin_code_wo"`
+	PinCodeWoVersion      types.Int64  `tfsdk:"pin_code_wo_version"`
+	PasscodeWo            types.String `tfsdk:"passcode_wo"`
+	PasscodeWoVersion     types.Int64  `tfsdk:"passcode_wo_version"`
+	BasicAuthWo           types.Object `tfsdk:"basic_auth_wo"`
+	BasicAuthWoVersion    types.Int64  `tfsdk:"basic_auth_wo_version"`
 }
 
 type resourceHeader struct {
@@ -94,6 +101,29 @@ type resourceAiProvider struct {
 type resourceAiModel struct {
 	ModelID  types.Int64  `tfsdk:"model_id"`
 	ListType types.String `tfsdk:"list_type"`
+}
+
+// resourceBasicAuth is the config-only shape of the basic_auth_wo
+// write-only attribute: one basic header-authentication credential. Every
+// child is write-only, as the framework requires of a write-only nested
+// attribute. user and password are Required because a credential without
+// either is meaningless; extended_compatibility is Optional, and a null flag
+// resolves to true at write time (resourceBasicAuthExtended) because a null
+// extendedCompatibility takes the server's removal path.
+type resourceBasicAuth struct {
+	User                  types.String `tfsdk:"user"`
+	Password              types.String `tfsdk:"password"`
+	ExtendedCompatibility types.Bool   `tfsdk:"extended_compatibility"`
+}
+
+// resourceBasicAuthObjectType is the object type of the basic_auth_wo schema,
+// used for the typed null the V0→V1 state upgrader seeds.
+var resourceBasicAuthObjectType = types.ObjectType{
+	AttrTypes: map[string]attr.Type{
+		"user":                   types.StringType,
+		"password":               types.StringType,
+		"extended_compatibility": types.BoolType,
+	},
 }
 
 // The schema defaults for the ai_providers element's optional nested fields.
@@ -740,6 +770,65 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					},
 				},
 			},
+			"pin_code_wo": schema.StringAttribute{
+				Optional:            true,
+				WriteOnly:           true,
+				MarkdownDescription: "Write-only six-digit PIN code required to access the resource. The API never returns the value, so it is never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `pin_code_wo_version` lands in state. The provider applies the code on create, and re-applies it on update only when `pin_code_wo_version` differs from the state's: edit the code and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert.",
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(
+						regexp.MustCompile(`^\d{6}$`),
+						"Must be exactly six digits.",
+					),
+				},
+			},
+			"pin_code_wo_version": schema.Int64Attribute{
+				Optional:            true,
+				MarkdownDescription: "The version of `pin_code_wo`, the update trigger for the write-only PIN code: write-only values are nulled in the plan and state, so editing `pin_code_wo` alone produces an empty plan. Bump this integer to re-apply the code, or remove `pin_code_wo` and bump this to clear it. Changing the version without changing the code re-applies the same code (the server mints a new attachment either way).",
+			},
+			"passcode_wo": schema.StringAttribute{
+				Optional:            true,
+				WriteOnly:           true,
+				MarkdownDescription: "Write-only passcode (4-100 characters) required to access the resource. The API never returns the value, so it is never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `passcode_wo_version` lands in state. The provider applies the passcode on create, and re-applies it on update only when `passcode_wo_version` differs from the state's: edit the passcode and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(4, 100),
+				},
+			},
+			"passcode_wo_version": schema.Int64Attribute{
+				Optional:            true,
+				MarkdownDescription: "The version of `passcode_wo`, the update trigger for the write-only passcode: write-only values are nulled in the plan and state, so editing `passcode_wo` alone produces an empty plan. Bump this integer to re-apply the passcode, or remove `passcode_wo` and bump this to clear it. Changing the version without changing the passcode re-applies the same passcode (the server mints a new attachment either way).",
+			},
+			"basic_auth_wo": schema.SingleNestedAttribute{
+				Optional:            true,
+				WriteOnly:           true,
+				MarkdownDescription: "Write-only basic header-authentication credential for the resource. The API never returns the values, so they are never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `basic_auth_wo_version` lands in state, and every child of this attribute is write-only. The provider applies the credential on create, and re-applies it on update only when `basic_auth_wo_version` differs from the state's: edit the credential and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert. `extended_compatibility` forces an authentication challenge when no credentials are presented and defaults to `true` when omitted.",
+				Attributes: map[string]schema.Attribute{
+					"user": schema.StringAttribute{
+						Required:            true,
+						WriteOnly:           true,
+						MarkdownDescription: "The basic auth username (4-100 characters).",
+						Validators: []validator.String{
+							stringvalidator.LengthBetween(4, 100),
+						},
+					},
+					"password": schema.StringAttribute{
+						Required:            true,
+						WriteOnly:           true,
+						MarkdownDescription: "The basic auth password (4-100 characters).",
+						Validators: []validator.String{
+							stringvalidator.LengthBetween(4, 100),
+						},
+					},
+					"extended_compatibility": schema.BoolAttribute{
+						Optional:            true,
+						WriteOnly:           true,
+						MarkdownDescription: "Whether the resource forces an authentication challenge (401) when no credentials are presented. Omitted values resolve to `true`, which the provider supplies to match the Pangolin UI default: the server has no default for this flag (all three header-auth keys are required, and a null extendedCompatibility takes the removal path), so the provider never sends a null.",
+					},
+				},
+			},
+			"basic_auth_wo_version": schema.Int64Attribute{
+				Optional:            true,
+				MarkdownDescription: "The version of `basic_auth_wo`, the update trigger for the write-only credential: write-only values are nulled in the plan and state, so editing `basic_auth_wo` alone produces an empty plan. Bump this integer to re-apply the credential, or remove `basic_auth_wo` and bump this to clear it. Changing the version without changing the credential re-applies the same values (the server mints a new attachment either way).",
+			},
 		},
 	}
 }
@@ -807,6 +896,16 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
+	// The framework nullifies write-only attribute values in the plan, so
+	// Create reads the configured authentication values from the raw config,
+	// which still carries them; the companion *_wo_version attributes are
+	// regular attributes and ride along in the plan like any other.
+	var config resourceResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	checkConflicts(data, &resp.Diagnostics)
 
 	headers, diags := resourceHeaders(ctx, data.Headers)
@@ -852,6 +951,8 @@ func (r *resourceResource) Create(ctx context.Context, req resource.CreateReques
 	r.createSSOAccess(ctx, data, *created.ID, &resp.Diagnostics)
 
 	r.createAiGateway(ctx, data, *created.ID, &resp.Diagnostics)
+
+	r.createAuthMethods(ctx, config, *created.ID, &resp.Diagnostics)
 
 	data.ID = types.Int64PointerValue(created.ID)
 
@@ -1480,6 +1581,243 @@ func (r *resourceResource) updateAiGateway(ctx context.Context, data, state reso
 	return true
 }
 
+// createAuthMethods POSTs every configured write-only authentication method
+// after a successful create: the PIN code, the passcode, and the basic
+// header-auth credential. Methods absent from config are skipped, and the
+// values come from the raw config, because the framework nullifies write-only
+// values in the plan. A failed sub-call adds a diagnostic but never aborts
+// the create — failing the create would orphan the server-side resource, and
+// the Create state must match the plan anyway — so a Create failure consumes
+// the version bump and the diagnostic is the only recovery signal; each one
+// carries the bump-and-re-apply instruction. Unknown values are never applied
+// silently either: this path warns and skips, and the warning carries the same
+// recovery instruction. Update failures behave differently: updateAuthMethods
+// leaves state untouched, so its bumps survive and the next plan re-applies.
+func (r *resourceResource) createAuthMethods(ctx context.Context, config resourceResourceModel, resourceID int64, diags *diag.Diagnostics) {
+	if !config.PinCodeWo.IsNull() && !config.PinCodeWo.IsUnknown() {
+		pincode := config.PinCodeWo.ValueString()
+		if err := r.client.SetResourcePincode(ctx, resourceID, &pincode); err != nil {
+			diags.AddError(
+				"error setting pin code",
+				fmt.Sprintf(
+					"%s. The resource was created, but the pin code was not set; bump `pin_code_wo_version` and re-apply to retry.",
+					err.Error(),
+				),
+			)
+		}
+	} else if config.PinCodeWo.IsUnknown() {
+		diags.AddWarning(
+			"Unknown pin code value",
+			"The configured `pin_code_wo` value is unknown at apply time, so the PIN code was not set; bump `pin_code_wo_version` and re-apply once the value is known.",
+		)
+	}
+
+	if !config.PasscodeWo.IsNull() && !config.PasscodeWo.IsUnknown() {
+		passcode := config.PasscodeWo.ValueString()
+		if err := r.client.SetResourcePassword(ctx, resourceID, &passcode); err != nil {
+			diags.AddError(
+				"error setting passcode",
+				fmt.Sprintf(
+					"%s. The resource was created, but the passcode was not set; bump `passcode_wo_version` and re-apply to retry.",
+					err.Error(),
+				),
+			)
+		}
+	} else if config.PasscodeWo.IsUnknown() {
+		diags.AddWarning(
+			"Unknown passcode value",
+			"The configured `passcode_wo` value is unknown at apply time, so the passcode was not set; bump `passcode_wo_version` and re-apply once the value is known.",
+		)
+	}
+
+	if config.BasicAuthWo.IsUnknown() {
+		diags.AddWarning(
+			"Unknown basic auth value",
+			"The configured `basic_auth_wo` value is unknown at apply time, so the basic auth credential was not set; bump `basic_auth_wo_version` and re-apply once the value is known.",
+		)
+	} else if !config.BasicAuthWo.IsNull() {
+		var basicAuth resourceBasicAuth
+		asDiags := config.BasicAuthWo.As(ctx, &basicAuth, basetypes.ObjectAsOptions{})
+		diags.Append(asDiags...)
+		if !asDiags.HasError() {
+			extended, extendedKnown := resourceBasicAuthExtended(basicAuth.ExtendedCompatibility)
+			if basicAuth.User.IsUnknown() || basicAuth.Password.IsUnknown() {
+				diags.AddWarning(
+					"Unknown basic auth credential value",
+					"The configured `basic_auth_wo.user` or `basic_auth_wo.password` value is unknown at apply time, so the basic auth credential was not set; bump `basic_auth_wo_version` and re-apply once the value is known.",
+				)
+			} else if !extendedKnown {
+				diags.AddWarning(
+					"Unknown extended_compatibility value",
+					"The configured `basic_auth_wo.extended_compatibility` value is unknown at apply time, so the basic auth credential was not set; bump `basic_auth_wo_version` and re-apply once the value is known.",
+				)
+			} else {
+				user := basicAuth.User.ValueString()
+				password := basicAuth.Password.ValueString()
+				if err := r.client.SetResourceHeaderAuth(ctx, resourceID, &user, &password, &extended); err != nil {
+					diags.AddError(
+						"error setting basic auth",
+						fmt.Sprintf(
+							"%s. The resource was created, but the basic auth credential was not set; bump `basic_auth_wo_version` and re-apply to retry.",
+							err.Error(),
+						),
+					)
+				}
+			}
+		}
+	}
+}
+
+// updateAuthMethods re-applies the write-only authentication methods whose
+// companion *_wo_version attribute differs from the prior state: the
+// write-only values are nulled in the plan and state by the framework, so the
+// version ints are the only update signal. A changed version hands the method
+// to its per-method updater, which re-POSTs the configured value from the raw
+// config, or the clear form (nil pointers) when the write-only value is
+// absent from config; an unchanged version is a documented no-op. Each
+// updater reports whether the caller may continue: a failed sub-call or an
+// unknown value has already added a diagnostic, and the caller must return
+// without updating state so the version bump is not consumed and the next
+// plan re-applies the method — unlike the Create path, failures here never
+// consume the bump.
+func (r *resourceResource) updateAuthMethods(ctx context.Context, config, data, state resourceResourceModel, resourceID int64, diags *diag.Diagnostics) bool {
+	if !data.PinCodeWoVersion.Equal(state.PinCodeWoVersion) {
+		if !r.updatePinCode(ctx, config.PinCodeWo, resourceID, diags) {
+			return false
+		}
+	}
+
+	if !data.PasscodeWoVersion.Equal(state.PasscodeWoVersion) {
+		if !r.updatePasscode(ctx, config.PasscodeWo, resourceID, diags) {
+			return false
+		}
+	}
+
+	if !data.BasicAuthWoVersion.Equal(state.BasicAuthWoVersion) {
+		if !r.updateBasicAuth(ctx, config.BasicAuthWo, resourceID, diags) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// updatePinCode re-POSTs the configured pin code for a version bump: an
+// unknown value adds an error and stops with the bump unconsumed, a null
+// value posts the clear form (nil — the endpoint's removal path), and a known
+// value posts the code. A POST failure adds an error and stops. The returned
+// bool tells the caller whether it may continue writing state.
+func (r *resourceResource) updatePinCode(ctx context.Context, value types.String, resourceID int64, diags *diag.Diagnostics) bool {
+	if value.IsUnknown() {
+		diags.AddError(
+			"Unknown pin code value",
+			"The configured `pin_code_wo` value is unknown at apply time, so the PIN code was not re-applied; state is left untouched so the `pin_code_wo_version` bump survives and the next apply re-applies the method.",
+		)
+		return false
+	}
+	// A null value maps to nil, the endpoint's clear form; the unknown
+	// case was rejected above.
+	pincode := value.ValueStringPointer()
+	if err := r.client.SetResourcePincode(ctx, resourceID, pincode); err != nil {
+		diags.AddError("error updating pin code", err.Error())
+		return false
+	}
+	return true
+}
+
+// updatePasscode re-POSTs the configured passcode for a version bump, with
+// the same unknown/null/known and failure semantics as updatePinCode.
+func (r *resourceResource) updatePasscode(ctx context.Context, value types.String, resourceID int64, diags *diag.Diagnostics) bool {
+	if value.IsUnknown() {
+		diags.AddError(
+			"Unknown passcode value",
+			"The configured `passcode_wo` value is unknown at apply time, so the passcode was not re-applied; state is left untouched so the `passcode_wo_version` bump survives and the next apply re-applies the method.",
+		)
+		return false
+	}
+	passcode := value.ValueStringPointer()
+	if err := r.client.SetResourcePassword(ctx, resourceID, passcode); err != nil {
+		diags.AddError("error updating passcode", err.Error())
+		return false
+	}
+	return true
+}
+
+// updateBasicAuth re-POSTs the configured basic header-auth credential for a
+// version bump: an unknown block adds an error and stops with the bump
+// unconsumed, a null block posts the clear form (nil pointers for all three
+// keys), and a known block posts the user, password, and the
+// extended_compatibility flag resolved by resourceBasicAuthExtended. An
+// unknown child or flag, a failed conversion, or a failed POST each stop the
+// update without consuming the bump. The returned bool tells the caller
+// whether it may continue writing state.
+func (r *resourceResource) updateBasicAuth(ctx context.Context, block types.Object, resourceID int64, diags *diag.Diagnostics) bool {
+	if block.IsUnknown() {
+		diags.AddError(
+			"Unknown basic auth value",
+			"The configured `basic_auth_wo` value is unknown at apply time, so the credential was not re-applied; state is left untouched so the `basic_auth_wo_version` bump survives and the next apply re-applies the method.",
+		)
+		return false
+	}
+	if block.IsNull() {
+		// The block left the config: POST the clear form — nil pointers
+		// for all three keys — so the server removes the credential.
+		if err := r.client.SetResourceHeaderAuth(ctx, resourceID, nil, nil, nil); err != nil {
+			diags.AddError("error updating basic auth", err.Error())
+			return false
+		}
+		return true
+	}
+
+	var basicAuth resourceBasicAuth
+	asDiags := block.As(ctx, &basicAuth, basetypes.ObjectAsOptions{})
+	diags.Append(asDiags...)
+	if asDiags.HasError() {
+		return false
+	}
+	if basicAuth.User.IsUnknown() || basicAuth.Password.IsUnknown() {
+		diags.AddError(
+			"Unknown basic auth credential value",
+			"The configured `basic_auth_wo.user` or `basic_auth_wo.password` value is unknown at apply time, so the credential was not re-applied; state is left untouched so the `basic_auth_wo_version` bump survives and the next apply re-applies the method.",
+		)
+		return false
+	}
+	extended, extendedKnown := resourceBasicAuthExtended(basicAuth.ExtendedCompatibility)
+	if !extendedKnown {
+		diags.AddError(
+			"Unknown extended_compatibility value",
+			"The configured `basic_auth_wo.extended_compatibility` value is unknown at apply time, so the credential was not re-applied; state is left untouched so the `basic_auth_wo_version` bump survives and the next apply re-applies the method.",
+		)
+		return false
+	}
+	user := basicAuth.User.ValueString()
+	password := basicAuth.Password.ValueString()
+	if err := r.client.SetResourceHeaderAuth(ctx, resourceID, &user, &password, &extended); err != nil {
+		diags.AddError("error updating basic auth", err.Error())
+		return false
+	}
+	return true
+}
+
+// resourceBasicAuthExtended resolves the basic_auth_wo extended_compatibility
+// flag into the boolean the client sends: a null flag resolves to true, which
+// the provider supplies to match the Pangolin UI default — the server has no
+// default for the flag (all three header-auth keys are required and a null
+// flag takes the removal path), so the set path never sends a null. The
+// second result is false for an unknown flag: a security-relevant flag is
+// never stored as a guessed value, and callers treat it like every other
+// unknown (Create: warn and skip; Update: error and stop without consuming
+// the bump).
+func resourceBasicAuthExtended(flag types.Bool) (bool, bool) {
+	if flag.IsNull() {
+		return true, true
+	}
+	if flag.IsUnknown() {
+		return false, false
+	}
+	return flag.ValueBool(), true
+}
+
 // rawMode reports whether mode is one of the raw proxy modes (tcp or udp),
 // which use proxy_port instead of the HTTP-side attributes.
 func rawMode(mode string) bool {
@@ -1695,6 +2033,19 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 
+	// The framework nullifies write-only attribute values in the plan and
+	// state, so Update reads the configured authentication values from the
+	// raw config; the companion *_wo_version attributes are regular state
+	// values and are the update triggers, compared against the prior state
+	// in updateAuthMethods. The guard is immediate because updateAuthMethods
+	// falls back to destructive clear forms on a null value: a half-decoded
+	// config must never reach them.
+	var config resourceResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	checkConflicts(data, &resp.Diagnostics)
 
 	var headers []client.ResourceHeader
@@ -1814,6 +2165,14 @@ func (r *resourceResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
+	// Write-only authentication writes run through updateAuthMethods, which
+	// returns false after adding a diagnostic on a failed sub-call or an
+	// unknown value; the early return leaves state untouched so the version
+	// bump is not consumed and the next plan re-applies the method.
+	if !r.updateAuthMethods(ctx, config, data, state, state.ID.ValueInt64(), &resp.Diagnostics) {
+		return
+	}
+
 	data.ID = state.ID
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
@@ -1904,6 +2263,12 @@ func (r *resourceResource) UpgradeState(ctx context.Context) map[int64]resource.
 					Users:                 priorStateData.Users,
 					AiProviders:           types.SetNull(resourceAiProviderObjectType),
 					AiModels:              types.SetNull(resourceAiModelObjectType),
+					PinCodeWo:             types.StringNull(),
+					PinCodeWoVersion:      types.Int64Null(),
+					PasscodeWo:            types.StringNull(),
+					PasscodeWoVersion:     types.Int64Null(),
+					BasicAuthWo:           types.ObjectNull(resourceBasicAuthObjectType.AttributeTypes()),
+					BasicAuthWoVersion:    types.Int64Null(),
 				}
 
 				resp.Diagnostics.Append(resp.State.Set(ctx, upgradedStateData)...)

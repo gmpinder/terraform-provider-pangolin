@@ -336,3 +336,83 @@ func (c *Client) UpdateEmailWhitelist(ctx context.Context, resID int64, emailAdd
 	_, err := c.doRequest(ctx, "POST", path, wrapper)
 	return err
 }
+
+// SetResourcePincode issues POST /resource/{resourceId}/pincode
+// (openapi.yaml:10314-10370, mirroring pangolin@1.28.3
+// server/routers/resource/setResourcePincode.ts:24-29, 69-161) to set the
+// resource's PIN code, or to remove it when pincode is nil. The body is a
+// strict object with the single required key "pincode": a string matching
+// ^\d{6}$, or an explicit JSON null. The server deletes any stored PIN hash
+// and re-inserts one only when the value is non-null
+// (setResourcePincode.ts:116-146), so passing nil is the clear path. The key
+// is always marshaled — the struct carries no omitempty and the three-state
+// Nullable helper does not apply, because omission is not a valid state: the
+// strict schema rejects a missing key — so the plain *string carries the
+// two-state wire contract, with nil rendering as that null. An invalid shape
+// answers 400 "Validation error: Invalid string: must match pattern
+// /^\d{6}$/ at \"pincode\"" and an unknown resource 404 "Resource not found"
+// (setResourcePincode.ts:106-110); both surface through doRequest. The PIN is
+// write-only: no GET endpoint returns it and the 201 response carries empty
+// data.
+func (c *Client) SetResourcePincode(ctx context.Context, resID int64, pincode *string) error {
+	path := fmt.Sprintf("/resource/%d/pincode", resID)
+	body := struct {
+		Pincode *string `json:"pincode"`
+	}{Pincode: pincode}
+	_, err := c.doRequest(ctx, "POST", path, body)
+	return err
+}
+
+// SetResourcePassword issues POST /resource/{resourceId}/password
+// (openapi.yaml:10200-10256, mirroring pangolin@1.28.3
+// server/routers/resource/setResourcePassword.ts:27-29, 69-159) to set the
+// resource's passcode, or to remove it when password is nil. The body is a
+// strict object with the single required key "password": a string of 4-100
+// characters, or an explicit JSON null. The server deletes any stored password
+// hash and re-inserts one only when the value is non-null
+// (setResourcePassword.ts:116-144), so passing nil is the clear path. The key
+// is always marshaled (no omitempty) because the strict schema rejects a
+// missing key; a nil *string renders as that null. A too-short or too-long
+// value answers 400 and an unknown resource 404 "Resource not found"
+// (setResourcePassword.ts:100-110); both surface through doRequest. The
+// passcode is write-only: no GET endpoint returns it and the 201 response
+// carries empty data.
+func (c *Client) SetResourcePassword(ctx context.Context, resID int64, password *string) error {
+	path := fmt.Sprintf("/resource/%d/password", resID)
+	body := struct {
+		Password *string `json:"password"`
+	}{Password: password}
+	_, err := c.doRequest(ctx, "POST", path, body)
+	return err
+}
+
+// SetResourceHeaderAuth issues POST /resource/{resourceId}/header-auth
+// (openapi.yaml:11656-11722, mirroring pangolin@1.28.3
+// server/routers/resource/setResourceHeaderAuth.ts:27-31, 71-184) to set the
+// resource's basic header-authentication credential, or to remove it. The body
+// is a strict object with ALL THREE keys required and nullable: user and
+// password (strings of 4-100 characters) and extendedCompatibility (boolean).
+// The server stores the credential hash only when all three are non-null; any
+// null takes the removal path and the call still answers 201
+// (setResourceHeaderAuth.ts:118-177), so a set must carry real values for all
+// three and a clear can send nulls. Every key is always marshaled (no
+// omitempty) because the strict schema rejects a missing key, and a nil
+// parameter renders as the explicit JSON null that clears. An invalid shape
+// answers 400 and an unknown resource 404 "Resource not found"
+// (setResourceHeaderAuth.ts:108-112); both surface through doRequest. The
+// credential is write-only: no GET endpoint returns it and the 201 response
+// carries empty data.
+func (c *Client) SetResourceHeaderAuth(ctx context.Context, resID int64, user, password *string, extendedCompatibility *bool) error {
+	path := fmt.Sprintf("/resource/%d/header-auth", resID)
+	body := struct {
+		User                  *string `json:"user"`
+		Password              *string `json:"password"`
+		ExtendedCompatibility *bool   `json:"extendedCompatibility"`
+	}{
+		User:                  user,
+		Password:              password,
+		ExtendedCompatibility: extendedCompatibility,
+	}
+	_, err := c.doRequest(ctx, "POST", path, body)
+	return err
+}

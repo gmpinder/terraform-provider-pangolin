@@ -24,6 +24,67 @@ resource "pangolin_resource" "example" {
 ```
 
 ```terraform
+# Write-only basic header auth: a username/password pair the Pangolin server
+# validates as HTTP Basic authentication on each request (it stores the
+# base64-encoded credential, never the values themselves).
+# extended_compatibility forces a 401 challenge when credentials are absent;
+# it defaults to true when omitted. The API never returns the values, so they
+# are never stored in state or plan (Terraform/OpenTofu 1.11+ write-only
+# attribute). Bump basic_auth_wo_version to re-apply the credentials after
+# editing them, or to clear them by removing basic_auth_wo.
+resource "pangolin_resource" "example" {
+  org_id    = "your-org-id"
+  name      = "Example Basic Header Auth Resource"
+  mode      = "http"
+  subdomain = "example-basic-header"
+  domain_id = "your-domain-id"
+
+  basic_auth_wo = {
+    user                   = "example-user"
+    password               = "example-secret"
+    extended_compatibility = true
+  }
+  basic_auth_wo_version = 1
+}
+```
+
+```terraform
+# Write-only passcode: a shared alphanumeric passcode (4-100 characters)
+# required to access the resource. The API never returns the value, so it is
+# never stored in state or plan (Terraform/OpenTofu 1.11+ write-only
+# attribute). Bump passcode_wo_version to re-apply the passcode after editing
+# it, or to clear it by removing passcode_wo.
+resource "pangolin_resource" "example" {
+  org_id    = "your-org-id"
+  name      = "Example Passcode Resource"
+  mode      = "http"
+  subdomain = "example-passcode"
+  domain_id = "your-domain-id"
+
+  passcode_wo         = "example-passcode"
+  passcode_wo_version = 1
+}
+```
+
+```terraform
+# Write-only PIN code: a six-digit code required to access the resource.
+# The API never returns the value, so it is never stored in state or plan
+# (Terraform/OpenTofu 1.11+ write-only attribute). Bump pin_code_wo_version
+# to re-apply the code after editing it, or to clear it by removing
+# pin_code_wo.
+resource "pangolin_resource" "example" {
+  org_id    = "your-org-id"
+  name      = "Example PIN Code Resource"
+  mode      = "http"
+  subdomain = "example-pin-code"
+  domain_id = "your-domain-id"
+
+  pin_code_wo         = "123456"
+  pin_code_wo_version = 1
+}
+```
+
+```terraform
 # Inference endpoint resource.
 resource "pangolin_resource" "example" {
   org_id    = "your-org-id"
@@ -210,9 +271,13 @@ resource "pangolin_resource" "example" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `ai_models` (Attributes Set) AI model selections for this resource. Only valid when `mode` is `inference` and at least one `ai_providers` entry uses `access_mode = "select"`; the server rejects model lists otherwise with "AI model lists are only supported on inference-mode resources" or "Set at least one attached AI provider to select mode before managing model lists", and it enforces that select-mode requirement even for an empty list. This is a set: entry order in config carries no meaning, and the server's list endpoints return selections in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. The whole set is replaced on every change with a single set call. Entries must carry unique `model_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every selection. Each `list_type` is pinned by the model's provider-catalog entry: a mismatch is rejected with "Model %d must use listType ... to match the provider catalog entry". (see [below for nested schema](#nestedatt--ai_models))
 - `ai_providers` (Attributes Set) AI provider attachments for this resource. Only valid when `mode` is `inference`; the server rejects attachments on any other mode with "AI providers can only be attached to inference-mode resources". This is a set: entry order in config carries no meaning, and the server's list endpoints return attachments in no particular order, so state may hold the entries in any order that reflects the server rather than the config order. Each entry attaches one AI provider, and the whole set is replaced on every change with a single set call, so entries need no `depends_on` between them. Entries must carry unique `provider_id` values: the server dedupes duplicates last-wins (the last entry for an id wins), so duplicates are not a valid state. Removing the attribute from config clears every attachment. A listed provider must exist in the resource's organization and be enabled, else the server answers "One or more AI providers were not found in this organization" or "AI provider with ID %d is disabled". Omitted `access_mode` and `enabled` land in state as the server-normalized defaults `inherit` and `true`. (see [below for nested schema](#nestedatt--ai_providers))
 - `apply_rules` (Boolean) Apply block list rules.
+- `basic_auth_wo` (Attributes, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only basic header-authentication credential for the resource. The API never returns the values, so they are never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `basic_auth_wo_version` lands in state, and every child of this attribute is write-only. The provider applies the credential on create, and re-applies it on update only when `basic_auth_wo_version` differs from the state's: edit the credential and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert. `extended_compatibility` forces an authentication challenge when no credentials are presented and defaults to `true` when omitted. (see [below for nested schema](#nestedatt--basic_auth_wo))
+- `basic_auth_wo_version` (Number) The version of `basic_auth_wo`, the update trigger for the write-only credential: write-only values are nulled in the plan and state, so editing `basic_auth_wo` alone produces an empty plan. Bump this integer to re-apply the credential, or remove `basic_auth_wo` and bump this to clear it. Changing the version without changing the credential re-applies the same values (the server mints a new attachment either way).
 - `block_access` (Boolean) Block access to the resource.
 - `domain_id` (String) The ID of the domain. Requires `mode` to be an HTTP mode.
 - `email_whitelist` (List of String) The list of email addresses to add to the whitelist.
@@ -221,6 +286,10 @@ resource "pangolin_resource" "example" {
 - `headers` (Attributes List) List of headers to set when forwarding requests. (see [below for nested schema](#nestedatt--headers))
 - `host_header` (String) Set a custom host header to set for requests.
 - `nice_id` (String) The unique, human-readable ID of the resource.
+- `passcode_wo` (String, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only passcode (4-100 characters) required to access the resource. The API never returns the value, so it is never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `passcode_wo_version` lands in state. The provider applies the passcode on create, and re-applies it on update only when `passcode_wo_version` differs from the state's: edit the passcode and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert.
+- `passcode_wo_version` (Number) The version of `passcode_wo`, the update trigger for the write-only passcode: write-only values are nulled in the plan and state, so editing `passcode_wo` alone produces an empty plan. Bump this integer to re-apply the passcode, or remove `passcode_wo` and bump this to clear it. Changing the version without changing the passcode re-applies the same passcode (the server mints a new attachment either way).
+- `pin_code_wo` (String, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only six-digit PIN code required to access the resource. The API never returns the value, so it is never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `pin_code_wo_version` lands in state. The provider applies the code on create, and re-applies it on update only when `pin_code_wo_version` differs from the state's: edit the code and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert.
+- `pin_code_wo_version` (Number) The version of `pin_code_wo`, the update trigger for the write-only PIN code: write-only values are nulled in the plan and state, so editing `pin_code_wo` alone produces an empty plan. Bump this integer to re-apply the code, or remove `pin_code_wo` and bump this to clear it. Changing the version without changing the code re-applies the same code (the server mints a new attachment either way).
 - `post_auth_path` (String) The HTTP path of the resource to shared. Requires `mode` to be an HTTP mode.
 - `proxy_port` (Number) The port to proxy if `mode` is `tcp` or `udp`
 - `proxy_protocol` (Boolean) Enable the proxy protocol.
@@ -257,6 +326,19 @@ Optional:
 
 - `access_mode` (String) How the attachment consumes model lists. `inherit` uses the provider's own allow/block model lists; `select` uses the models chosen on this resource through `ai_models`, and managing model lists requires at least one `select`-mode attachment. Defaults to `inherit`.
 - `enabled` (Boolean) Whether this attachment is active. Defaults to `true`. This is the attachment's own flag, independent of the AI provider's enabled state.
+
+
+<a id="nestedatt--basic_auth_wo"></a>
+### Nested Schema for `basic_auth_wo`
+
+Required:
+
+- `password` (String, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The basic auth password (4-100 characters).
+- `user` (String, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The basic auth username (4-100 characters).
+
+Optional:
+
+- `extended_compatibility` (Boolean, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Whether the resource forces an authentication challenge (401) when no credentials are presented. Omitted values resolve to `true`, which the provider supplies to match the Pangolin UI default: the server has no default for this flag (all three header-auth keys are required, and a null extendedCompatibility takes the removal path), so the provider never sends a null.
 
 
 <a id="nestedatt--headers"></a>
