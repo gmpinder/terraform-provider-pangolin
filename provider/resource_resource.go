@@ -773,7 +773,7 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"pin_code_wo": schema.StringAttribute{
 				Optional:            true,
 				WriteOnly:           true,
-				MarkdownDescription: "Write-only six-digit PIN code required to access the resource. The API never returns the value, so it is never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `pin_code_wo_version` lands in state. The provider applies the code on create, and re-applies it on update only when `pin_code_wo_version` differs from the state's: edit the code and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert.",
+				MarkdownDescription: "Write-only six-digit PIN code required to access the resource. Not stored in state or plan; bump `pin_code_wo_version` to re-apply or clear it.",
 				Validators: []validator.String{
 					stringvalidator.RegexMatches(
 						regexp.MustCompile(`^\d{6}$`),
@@ -783,24 +783,24 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			},
 			"pin_code_wo_version": schema.Int64Attribute{
 				Optional:            true,
-				MarkdownDescription: "The version of `pin_code_wo`, the update trigger for the write-only PIN code: write-only values are nulled in the plan and state, so editing `pin_code_wo` alone produces an empty plan. Bump this integer to re-apply the code, or remove `pin_code_wo` and bump this to clear it. Changing the version without changing the code re-applies the same code (the server mints a new attachment either way).",
+				MarkdownDescription: "Update trigger for `pin_code_wo`: bump to re-apply the code after editing it, or to clear it by removing the attribute.",
 			},
 			"passcode_wo": schema.StringAttribute{
 				Optional:            true,
 				WriteOnly:           true,
-				MarkdownDescription: "Write-only passcode (4-100 characters) required to access the resource. The API never returns the value, so it is never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `passcode_wo_version` lands in state. The provider applies the passcode on create, and re-applies it on update only when `passcode_wo_version` differs from the state's: edit the passcode and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert.",
+				MarkdownDescription: "Write-only shared passcode (4-100 characters) required to access the resource. Not stored in state or plan; bump `passcode_wo_version` to re-apply or clear it.",
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(4, 100),
 				},
 			},
 			"passcode_wo_version": schema.Int64Attribute{
 				Optional:            true,
-				MarkdownDescription: "The version of `passcode_wo`, the update trigger for the write-only passcode: write-only values are nulled in the plan and state, so editing `passcode_wo` alone produces an empty plan. Bump this integer to re-apply the passcode, or remove `passcode_wo` and bump this to clear it. Changing the version without changing the passcode re-applies the same passcode (the server mints a new attachment either way).",
+				MarkdownDescription: "Update trigger for `passcode_wo`: bump to re-apply the passcode after editing it, or to clear it by removing the attribute.",
 			},
 			"basic_auth_wo": schema.SingleNestedAttribute{
 				Optional:            true,
 				WriteOnly:           true,
-				MarkdownDescription: "Write-only basic header-authentication credential for the resource. The API never returns the values, so they are never stored in state or plan (Terraform/OpenTofu 1.11+ write-only attribute); only `basic_auth_wo_version` lands in state, and every child of this attribute is write-only. The provider applies the credential on create, and re-applies it on update only when `basic_auth_wo_version` differs from the state's: edit the credential and bump the version to change it, or remove the attribute and bump the version to clear it. Every re-apply is a server-side delete and re-insert. `extended_compatibility` forces an authentication challenge when no credentials are presented and defaults to `true` when omitted.",
+				MarkdownDescription: "Write-only basic header-authentication credential (username/password) validated on each request. Not stored in state or plan; bump `basic_auth_wo_version` to re-apply or clear it.",
 				Attributes: map[string]schema.Attribute{
 					"user": schema.StringAttribute{
 						Required:            true,
@@ -821,13 +821,13 @@ func (r *resourceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					"extended_compatibility": schema.BoolAttribute{
 						Optional:            true,
 						WriteOnly:           true,
-						MarkdownDescription: "Whether the resource forces an authentication challenge (401) when no credentials are presented. Omitted values resolve to `true`, which the provider supplies to match the Pangolin UI default: the server has no default for this flag (all three header-auth keys are required, and a null extendedCompatibility takes the removal path), so the provider never sends a null.",
+						MarkdownDescription: "Whether the resource forces an authentication challenge (401) when no credentials are presented. Defaults to `true` when omitted.",
 					},
 				},
 			},
 			"basic_auth_wo_version": schema.Int64Attribute{
 				Optional:            true,
-				MarkdownDescription: "The version of `basic_auth_wo`, the update trigger for the write-only credential: write-only values are nulled in the plan and state, so editing `basic_auth_wo` alone produces an empty plan. Bump this integer to re-apply the credential, or remove `basic_auth_wo` and bump this to clear it. Changing the version without changing the credential re-applies the same values (the server mints a new attachment either way).",
+				MarkdownDescription: "Update trigger for `basic_auth_wo`: bump to re-apply the credential after editing it, or to clear it by removing the attribute.",
 			},
 		},
 	}
