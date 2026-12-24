@@ -23,7 +23,7 @@ All citations are workspace-relative `path:line`.
 | `address` | `Address` | String (`:125`) | read-only Computed |
 | `subnet` | `Subnet` | String (`:132`) | read-only Computed |
 
-No nested inputs; top-level description `Manages a site.` (`provider/resource_site.go:54`).
+No nested inputs; top-level description at `provider/resource_site.go:54` — the long-form intro ("Manages a Pangolin site: a network segment reached through the Pangolin site connector ...", rewritten 2026-12-24; format: `provider-schema-descriptions` skill).
 
 ## Operations
 

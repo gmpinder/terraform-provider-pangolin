@@ -12,7 +12,7 @@ All citations are workspace-relative `path:line`.
 
 ## Model struct and attribute table (`provider/resource_role.go`)
 
-Model struct `roleResourceModel` at `:31-36`. Schema function `:42-70`; `Attributes:` opens at `:45`; top-level `MarkdownDescription: "Manages an organization role."` at `:44`.
+Model struct `roleResourceModel` at `:31-36`. Schema function `:42-70`; `Attributes:` opens at `:45`; top-level `MarkdownDescription` at `:44` — the long-form intro ("Manages a Pangolin organization role: an access group the platform identity checks name against ...", rewritten 2026-12-24; format: `provider-schema-descriptions` skill).
 
 | tfsdk | Go field | Type call | req/computed | constraints / plan modifiers | lines |
 |---|---|---|---|---|---|

@@ -27,7 +27,7 @@ Manages the access-rule set of a `pangolin_resource`'s auto-created inline acces
 
 ## apply_rules dual ownership
 
-- The flag has two owners: this resource's `apply_rules` and `pangolin_resource.apply_rules` (`provider/resource_resource.go:618-628`). `GET /resource/{id}` merges the policy value into the resource row, so pinning different values in both constructs is a perpetual diff — manage it in exactly one place (description `:75-78`).
+- The flag has two owners: this resource's `apply_rules` and `pangolin_resource.apply_rules` (`provider/resource_resource.go:648-658`; re-anchored 2026-12-24 — the auth wave shifted the block). `GET /resource/{id}` merges the policy value into the resource row, so pinning different values in both constructs is a perpetual diff — manage it in exactly one place (description `:75-78`).
 
 ## Operations and endpoints
 
@@ -40,7 +40,7 @@ Manages the access-rule set of a `pangolin_resource`'s auto-created inline acces
 
 ## Pitfalls
 
-- **Never manage both constructs on one http/ssh/rdp/vnc parent**: `pangolin_rule` and this resource write the SAME rule table, and each whole-list write deletes the rules the other created (descriptions `:59`, `:81`). `pangolin_rule` rejects non-http/ssh/rdp/vnc parents; this resource is the only surface for inference parents.
+- **Never manage both constructs on one http/ssh/rdp/vnc parent**: `pangolin_rule` and this resource write the SAME rule table, and each whole-list write deletes the rules the other created (description `:59`; the 2026-12-24 rewrite moved the overlap warning out of the `rules` description `:81`). `pangolin_rule` rejects non-http/ssh/rdp/vnc parents; this resource is the only surface for inference parents.
 - **Raw-mode parents are rejected client-side**: tcp/udp fail in `resolveInlinePolicy` (`:369-371`) — the server accepts policy rules on raw-mode resources but nothing enforces them for raw traffic.
 - The test token needs the `getResourcePolicy`/`setResourcePolicyRules` actions; they are baked into the gold fixture (121 actions) — provision via `make api` + `make test-save-gold` (see `provider-test-env`).
 

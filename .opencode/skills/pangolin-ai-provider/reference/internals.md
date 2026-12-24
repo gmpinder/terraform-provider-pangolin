@@ -9,7 +9,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 
 ## Attribute table (`provider/resource_ai_provider.go`)
 
-Model `aiProviderResourceModel` at `:37-55`; schema at `:134-262`; top description `Manages an organization AI provider.` at `:136`.
+Model `aiProviderResourceModel` at `:37-55`; schema at `:134-262`; top description at `:136` — the long-form intro ("Manages a Pangolin organization AI provider: an upstream language-model endpoint ...", rewritten 2026-12-24; format: `provider-schema-descriptions` skill).
 
 | tfsdk | kind | constraints / modifiers | lines |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Model `aiProviderResourceModel` at `:37-55`; schema at `:134-262`; top descripti
 
 ## upstream_url rules
 
-- Client schema says Optional+Computed "resolve to the provider's default endpoint when unset" (`provider/resource_ai_provider.go:176-:180`), but the create body is refined first: `refineProviderUpstreamFields` rejects a missing/empty `upstreamUrl` with `upstreamUrl is required for <type> providers` when `providerRequiresUpstreamUrl` holds — true for every url-routing type, i.e. everything except `custom` in `target` mode (`pangolin@1.26.0` `server/routers/aiProvider/validation.ts:94-:103`, `src/lib/aiProviderDefaults.ts:89-:95`).
+- Client schema says Optional+Computed "resolve to their default endpoint when unset" (`provider/resource_ai_provider.go:176-:180`; reworded 2026-12-24), but the create body is refined first: `refineProviderUpstreamFields` rejects a missing/empty `upstreamUrl` with `upstreamUrl is required for <type> providers` when `providerRequiresUpstreamUrl` holds — true for every url-routing type, i.e. everything except `custom` in `target` mode (`pangolin@1.26.0` `server/routers/aiProvider/validation.ts:94-:103`, `src/lib/aiProviderDefaults.ts:89-:95`).
 - Create validates URL *format* only, via `z.url().optional().nullable()` (`createAiProvider.ts:38`). No DNS-resolution or SSRF check exists anywhere in the pinned 1.26.0 request path (grep for `dns`/`SSRF`/`lookup(` under `server/` → none); the stored URL is only consumed at gateway request time (`server/routers/aiGateway/pipeline.ts:1014-:1017`). The live test-stack image (`fosrl/pangolin:latest`, observed 2026-12-11) goes further and DNS-resolves `upstreamUrl` at create — unresolvable hosts answer 400 "Could not resolve …"; see `provider-test-env` for the fixture-grant probe consequence.
 - Update can never clear the URL: `AiProviderUpdate.UpstreamURL` is `*string` with `omitempty` (`internal/client/ai_provider.go:87`), so an explicit null is unrepresentable, and the provider also skips a null plan value (`provider/resource_ai_provider.go:464-:466`). Recorded in the defect ledger §AI provider.
 

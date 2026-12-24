@@ -1,6 +1,6 @@
 # pangolin_resource_policy_rules resource internals
 
-All citations are workspace-relative `path:line`. Claims from pinned reference repos are labelled `pangolin@1.28.3`. The construct landed 2026-12-17; every anchor below was read against the current worktree that day.
+All citations are workspace-relative `path:line`. Claims from pinned reference repos are labelled `pangolin@1.28.3`. The construct landed 2026-12-17; every anchor below was read against the current worktree that day, then re-verified 2026-12-24 after the provider-wide description pass (line-count-neutral; the schema descriptions were rewritten in place) and the auth wave's `rawMode` shift.
 
 ## Registration and TypeName
 
@@ -10,14 +10,14 @@ All citations are workspace-relative `path:line`. Claims from pinned reference r
 
 ## Attribute schema (`provider/resource_resource_policy_rules.go`)
 
-Schema `:57-:131`. The top-level `MarkdownDescription` `:59` carries the four contracts: whole-list set semantics with absent-rule deletion, the `pangolin_rule` overlap warning (inference parents immune — `pangolin_rule` rejects them), the id/import contract, and the raw-mode rejection.
+Schema `:57-:131`. The top-level `MarkdownDescription` `:59` (long-form, rewritten 2026-12-24; format: `provider-schema-descriptions` skill) carries: whole-list set semantics with absent-rule deletion and fresh-id minting (rule ids never enter state; read-back order follows configuration order), the `pangolin_rule` overlap warning, auth-method survival across rule-set writes, the raw-mode parent rejection, policy-id recycling, the delete-baseline reset, the `apply_rules` dual ownership, and the missing-parent/policy state removal.
 
 | tfsdk | kind | constraints / modifiers | lines |
 |---|---|---|---|
 | `id` | Computed Int64 | `UseStateForUnknown()` `:64-:66`; description `:63` — the parent id IS the import key | 61-67 |
 | `resource_id` | Required Int64 | `RequiresReplace()` `:71-:73`; description `:70` (raw-mode note) | 68-74 |
-| `apply_rules` | Required Bool | description `:77` — dual ownership; deleting the resource resets the flag to `false` | 75-78 |
-| `rules` | Required ListNested | description `:81` — whole-set replace, empty list clears, rule ids never enter state | 79-120 |
+| `apply_rules` | Required Bool | description `:77` — dual ownership; the delete-resets-the-flag fact lives in the top-level description `:59` | 75-78 |
+| `rules` | Required ListNested | description `:81` — ascending-priority evaluation, whole-set replace, empty list clears; the rule-ids-never-enter-state fact lives in the top-level description `:59` | 79-120 |
 | nested `action` | Required String | `stringvalidator.OneOf("ACCEPT", "DROP", "PASS")` `:87-:89` | 84-90 |
 | nested `match` | Required String | `OneOf` of the eight categories `:94-:96` | 91-97 |
 | nested `value` | Required String | `LengthAtLeast(1)` `:101-:103` | 98-104 |
@@ -39,7 +39,7 @@ Model `resourcePolicyRulesModel` `:36-:43`; rule-entry model `resourcePolicyRule
 
 ## Guards and helpers
 
-- `resolveInlinePolicy` — doc comment `:353-:358`, function `:359-:378`: `GetResource` `:360`; raw-mode rejection `:365-:371` via `rawMode` (`provider/resource_resource.go:1485`) — message `:370` "the parent resource's `mode` must not be `tcp` or `udp`; `pangolin_resource_policy_rules` is not enforced for raw-mode traffic; got `%s`"; a missing policy id is treated as an anomaly, not a not-found (`:373-:375`), because every resource carries an auto-created inline policy.
+- `resolveInlinePolicy` — doc comment `:353-:358`, function `:359-:378`: `GetResource` `:360`; raw-mode rejection `:365-:371` via `rawMode` (`provider/resource_resource.go:1823`; re-anchored 2026-12-24 — the auth wave moved it from `:1485`) — message `:370` "the parent resource's `mode` must not be `tcp` or `udp`; `pangolin_resource_policy_rules` is not enforced for raw-mode traffic; got `%s`"; a missing policy id is treated as an anomaly, not a not-found (`:373-:375`), because every resource carries an auto-created inline policy.
 - `policyRulesFromModel` `:390-:402` (rationale comment `:380-:389`): `RuleID` is deliberately left nil on every entry — the endpoint deletes rules whose ruleId is absent from the body and mints new ids, so echoing the GET-decoded ids would need an extra `GetResourcePolicy` per write and would keep old rows — with their lower, possibly recycled ids — interleaved with fresh inserts; the policy read-back has no ORDER BY and follows rowid order, so with no echoed ids every row is a fresh insert in body order and Read reproduces the config's list order exactly, while echoed ids risk a read-back order that differs from config order and a perpetual diff on the ordered rules attribute.
 - `policyRulesFromAPI` `:410-:426` (doc `:404-:409`): maps the policy's server rules back into state in the order returned; `RuleID` is ephemeral and never stored; a nil `Enabled` reads as the DB default, `true` `:413-:416`.
 
@@ -86,5 +86,5 @@ Model `resourcePolicyRulesModel` `:36-:43`; rule-entry model `resourcePolicyRule
 ## Examples and docs
 
 - `examples/resources/pangolin_resource_policy_rules/`: `resource.tf` (an inference parent + one DROP/COUNTRY rule; the comment `:1-:7` notes that `pangolin_rule` is rejected on inference resources while policy rules work for http/ssh/rdp/vnc and inference, and that the whole list is written in one set-endpoint call), `resource_rule_set.tf` (the ordered three-rule fixture source), `resource_import.tf`, and `import.sh` (`terraform import pangolin_resource_policy_rules.ai_gateway 22`).
-- Generated docs: `docs/resources/resource_policy_rules.md` via `make docs` (untracked as of 2026-12-17).
+- Generated docs: `docs/resources/resource_policy_rules.md` via `make docs` (tracked since the construct landed; re-rendered 2026-12-24 by the provider-wide description pass).
 - Fixture-key actions `getResourcePolicy`/`setResourcePolicyRules` are baked into `tests/fixtures/db.sqlite.gold` (the key now carries 121 actions); the operational provisioning path (`make api` + `make test-save-gold`, actions POST replaces the whole grant) lives in `provider-test-env`.

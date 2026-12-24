@@ -16,7 +16,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 | tfsdk | Go field | Type | req/computed | constraints | lines |
 |---|---|---|---|---|---|
 | `id` | `ID` | `schema.Int64Attribute` (`:64`) | Computed | `UseStateForUnknown` (`:67-69`) | 64-70 |
-| `provider_id` | `ProviderID` | Int64 (`:71`) | Required (`:72`) | `RequiresReplace` (`:74-76`); description names the 400 `Only custom AI providers support targets` (`:73`) | 71-77 |
+| `provider_id` | `ProviderID` | Int64 (`:71`) | Required (`:72`) | `RequiresReplace` (`:74-76`); description names the type-`custom` + target-routing requirement (`:73`; the 2026-12-24 rewrite moved the 400 `Only custom AI providers support targets` out of the prose — it lives in §Provider prerequisites) | 71-77 |
 | `site_id` | `SiteID` | Int64 (`:78`) | Required (`:79`) | `RequiresReplace` (`:81-83`); site must belong to the provider's org (`:80`) | 78-84 |
 | `ip` | `IP` | String (`:85`) | Required (`:86`) | — | 85-88 |
 | `port` | `Port` | Int32 (`:89`) | Required (`:90`) | `Between(1, 65535)` (`:92-94`) | 89-95 |

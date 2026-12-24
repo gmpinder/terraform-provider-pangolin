@@ -43,7 +43,7 @@ No nested groups; nothing `Sensitive`; `MarkdownDescription: "Fetch a site by na
 
 ## Data source vs resource form
 
-- Same TypeName, different object: resource description `Manages a site.` with `Create`/`Read`/`Update`/`Delete`/`ImportState` (`provider/resource_site.go:156`, `217`, `244`, `271`, `286`) and 10 attributes (`provider/resource_site.go:34-45`) vs 3 here.
+- Same TypeName, different object: the resource form (long-form description since 2026-12-24: "Manages a Pangolin site: ...") with `Create`/`Read`/`Update`/`Delete`/`ImportState` (`provider/resource_site.go:156`, `217`, `244`, `271`, `286`) and 10 attributes (`provider/resource_site.go:34-45`) vs 3 here.
 - `data "pangolin_site"` yields only the numeric `id` looked up by exact name — no sensitive material.
 - Resource `Read` uses `GetSite` by ID (`provider/resource_site.go:225`); the data source name-scans with `ListSites` instead.
 

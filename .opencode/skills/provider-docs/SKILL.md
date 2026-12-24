@@ -27,4 +27,5 @@ metadata:
 ## See also
 
 - `provider-defects` — the §Systemic docs rows and per-object DOCS-GAP entries.
+- `provider-schema-descriptions` — the description format behind the `MarkdownDescription` inputs this skill renders (intro paragraphs, property constraints, closing docs link).
 - `pangolin-resource` — the object whose docs prose lives in `templates/resources/resource.md.tmpl`.

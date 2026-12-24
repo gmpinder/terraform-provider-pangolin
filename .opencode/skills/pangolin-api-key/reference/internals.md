@@ -1,6 +1,6 @@
 # pangolin_api_key resource internals
 
-All citations are workspace-relative `path:line`; upstream citations name the pinned reference repo `pangolin@1.28.3`, and harness citations name the pinned `terraform-plugin-framework@v1.19.0` and `terraform-plugin-go@v0.31.0` reference repos.
+All citations are workspace-relative `path:line`; upstream citations name the pinned reference repo `pangolin@1.28.3`, and harness citations name the pinned `terraform-plugin-framework@v1.19.0` and `terraform-plugin-go@v0.31.0` reference repos. Re-anchored 2026-12-24: the description pass collapsed the 4-line schema intro to one line, shifting every citation below the schema band by −3; all anchors re-verified against the current file.
 
 ## Registration
 
@@ -9,17 +9,17 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 
 ## Attribute table (`provider/resource_api_key.go`)
 
-Model `apiKeyResourceModel` at `:43-51` (doc `:33-42` carries the composite-bearer framing); schema at `:155-219`; top description carrying the root-key gate, the create-only composite bearer, and the replace-whole-grant semantics at `:157-160`.
+Model `apiKeyResourceModel` at `:43-51` (doc `:33-42` carries the composite-bearer framing); schema at `:155-216`; top description at `:157` (long-form, rewritten 2026-12-24; still carries the root-key gate, the create-only composite bearer, the replace-whole-grant semantics, and the import-null-bearer fact; format: `provider-schema-descriptions` skill).
 
 | tfsdk | kind | constraints / modifiers | lines |
 |---|---|---|---|
-| `id` | Computed **String** | `UseStateForUnknown()`; the server's `apiKeyId` | 162-168 |
-| `org_id` | Required String | `RequiresReplace()` `:172-174` | 169-175 |
-| `name` | Required String | `LengthBetween(1,255)` `:179-181`, `RequiresReplace()` `:182-184` | 176-185 |
-| `actions` | Optional+Computed Set(String) | `UseStateForUnknown()` `:191-193`; the only mutable attribute | 186-194 |
-| `api_key` | Computed String, Sensitive | `UseStateForUnknown()`; create-only composite bearer | 195-202 |
-| `last_chars` | Computed String | `UseStateForUnknown()` | 203-209 |
-| `created_at` | Computed String | `UseStateForUnknown()`; ISO-8601 string, not epoch millis | 210-216 |
+| `id` | Computed **String** | `UseStateForUnknown()`; the server's `apiKeyId` | 159-165 |
+| `org_id` | Required String | `RequiresReplace()` `:169-171` | 166-172 |
+| `name` | Required String | `LengthBetween(1,255)` `:176-178`, `RequiresReplace()` `:179-181` | 173-182 |
+| `actions` | Optional+Computed Set(String) | `UseStateForUnknown()` `:188-190`; the only mutable attribute | 183-191 |
+| `api_key` | Computed String, Sensitive | `UseStateForUnknown()`; create-only composite bearer | 192-199 |
+| `last_chars` | Computed String | `UseStateForUnknown()` | 200-206 |
+| `created_at` | Computed String | `UseStateForUnknown()`; ISO-8601 string, not epoch millis | 207-213 |
 
 ## Root-key gating and fixture visibility
 
@@ -29,8 +29,8 @@ Model `apiKeyResourceModel` at `:43-51` (doc `:33-42` carries the composite-bear
 ## Read path: list-scan, page until empty
 
 - No single-key GET exists. `findApiKey` pages `GET /org/{org}/api-keys` filtering by id (`provider/resource_api_key.go:64-84`); `listApiKeyActionIDs` pages the actions listing the same way (`:113-132`); both advance the offset by the items actually returned and stop on an **empty** page (`:79-82`, `:127-130`) — `OffsetPagination.Total` counts the returned page only, never an org-wide count (`internal/client/api_key.go:86-97`; `listOrgApiKeys.ts:127-131` and `listApiKeyActions.ts:119-123` both compute `total` from the page), so it cannot signal the end. Page size `apiKeyPageSize = 1000` (`provider/resource_api_key.go:58`, the server default too, `listOrgApiKeys.ts:18`).
-- Read picks the scan by org knowledge: state's `org_id` when present, org discovery when absent (`provider/resource_api_key.go:317-324`). A zero-action key answers the actions listing with an empty array, never 404 (`listApiKeyActions.ts:112-129` — the handler has no miss path), so the empty grant records as an empty set, not null (`provider/resource_api_key.go:357-370`).
-- Out-of-band miss: `tflog.Warn` "Integration API key %s was deleted out-of-band, removing it from state" plus `RemoveResource` (`:329-348`).
+- Read picks the scan by org knowledge: state's `org_id` when present, org discovery when absent (`provider/resource_api_key.go:314-321`). A zero-action key answers the actions listing with an empty array, never 404 (`listApiKeyActions.ts:112-129` — the handler has no miss path), so the empty grant records as an empty set, not null (`provider/resource_api_key.go:354-367`).
+- Out-of-band miss: `tflog.Warn` "Integration API key %s was deleted out-of-band, removing it from state" plus `RemoveResource` (`:326-345`).
 
 ## Composite bearer lifecycle
 
@@ -38,18 +38,18 @@ Model `apiKeyResourceModel` at `:43-51` (doc `:33-42` carries the composite-bear
 - `PUT /org/{orgId}/api-key` returns the two halves as separate wire fields — `apiKeyId` and `apiKey` (`createOrgApiKey.ts:121-128`; response schema `:32-38`) — the only place both are ever handed out; the server stores `hashPassword(apiKey)` alone (`:101`) and no other endpoint ever returns the secret (list items carry ID but never Secret: `openapi.yaml:30261-30281`, selected at `listOrgApiKeys.ts:33-45`). The server answers **201** (`:132`, `HttpCode.CREATED`, sent via `server/lib/response.ts:8`) although the checked-in `openapi.yaml:30339` records 200; `doRequest` accepts either (`internal/client/api_key.go:125-132`). The create response is the bare key object, no wrapper (`openapi.yaml:30346-30365`; body `{name}` 1-255 at `:30326-30337`).
 - The client helpers are the single definition of the wire format: `ApiKeyBearerToken(apiKeyID, secret)` (`internal/client/api_key.go:62-70`) and the `ApiKey.BearerToken()` convenience method (`:44-60`).
 - `last_chars` is the secret half's last 4 characters (`createOrgApiKey.ts:102`, `apiKey.slice(-4)`); `created_at` is `moment().toISOString()` (`:103`) — an ISO-8601 string, unlike the epoch-millis `created_at` of `pangolin_virtual_api_key`.
-- Create records `created.BearerToken()` at `provider/resource_api_key.go:280-285`. Read keeps the stored value, settles a still-unknown one to null, and normalizes a known one through `normalizeApiKeyBearerToken(data.ID, stored)` (`:372-383`): empty→empty, contains "."→unchanged, else `apiKeyId + "." + stored` (`:134-149`) — pre-fix bare-secret state self-heals on the next refresh with NO replacement. An imported key records null and stays null: no endpoint returns the bearer after create, so an imported key yields no usable bearer and consumers must mint a new key (stated in the schema description `:198` and the `ImportState` comment `:459-465`); the import step ignores exactly that attribute (`provider/resource_api_key_test.go:128-133`, `ImportStateVerifyIgnore: []string{"api_key"}` at `:132`).
+- Create records `created.BearerToken()` at `provider/resource_api_key.go:277-282`. Read keeps the stored value, settles a still-unknown one to null, and normalizes a known one through `normalizeApiKeyBearerToken(data.ID, stored)` (`:369-380`): empty→empty, contains "."→unchanged, else `apiKeyId + "." + stored` (`:134-149`) — pre-fix bare-secret state self-heals on the next refresh with NO replacement. An imported key records null and stays null: no endpoint returns the bearer after create, so an imported key yields no usable bearer and consumers must mint a new key (stated in the schema description `:195` and the `ImportState` comment `:456-462`); the import step ignores exactly that attribute (`provider/resource_api_key_test.go:128-133`, `ImportStateVerifyIgnore: []string{"api_key"}` at `:132`).
 
 ## Actions: replace-the-whole-grant, never empty
 
 - `POST /org/{orgId}/api-key/{apiKeyId}/actions` replaces the key's whole grant: the server diffs the posted ids against the granted ones, removing those no longer listed and adding the rest (`pangolin@1.28.3` `server/routers/apiKeys/setApiKeyActions.ts:142-186`); the response is `data {}` (`internal/client/api_key.go:183-201`).
 - The set must hold ≥1 id. Empty → 400 (the zod tuple parse fails, `setApiKeyActions.ts:51-55`, `:86-94`); unknown id → 400 `One or more actions do not exist` (`:110-122`). The checked-in `openapi.yaml:30189-30194` caps the body at `minItems: 1, maxItems: 1`, but the running server accepts any non-empty array of strings — `z.tuple([z.string()], z.string())`, deduplicated (`setApiKeyActions.ts:51-55`) — verified live 2026-12-15; recorded in the `provider-defects` ledger §API key.
-- Schema semantics (`provider/resource_api_key.go`): omitted at create → the key stays inert, no POST is sent (`:243-255` decode-first, `:265-278` gated grant; a fresh key holds zero granted actions, `createOrgApiKey.ts:105-118` inserts the key and its org association only); attribute removed → the documented no-op keeping the stored grant (Update posts only a known, non-empty, changed set, `:413-429`); explicit empty literal → ValidateConfig rejection at plan time (`:479-502`); apply-time-resolved empty → the Update guard fails the apply (`:397-411`) so state never records an unexpressible empty grant.
-- Create grants before recording state: a failed actions POST rolls the created key back with a DELETE, escalating the diagnostic if the rollback also fails (`:265-278`, `Error granting API key actions` at `:275`).
+- Schema semantics (`provider/resource_api_key.go`): omitted at create → the key stays inert, no POST is sent (`:240-252` decode-first, `:262-275` gated grant; a fresh key holds zero granted actions, `createOrgApiKey.ts:105-118` inserts the key and its org association only); attribute removed → the documented no-op keeping the stored grant (Update posts only a known, non-empty, changed set, `:410-426`); explicit empty literal → ValidateConfig rejection at plan time (`:476-499`); apply-time-resolved empty → the Update guard fails the apply (`:394-408`) so state never records an unexpressible empty grant.
+- Create grants before recording state: a failed actions POST rolls the created key back with a DELETE, escalating the diagnostic if the rollback also fails (`:262-275`, `Error granting API key actions` at `:272`).
 
 ## Import
 
-- `ImportState` is `resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)` (`provider/resource_api_key.go:458-467`) — the identifier is the key's own string `apiKeyId`, and the comment (`:459-465`) carries the consequence: `api_key` stays null, so an imported key yields no usable bearer and consumers must mint a new key.
+- `ImportState` is `resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)` (`provider/resource_api_key.go:455-464`) — the identifier is the key's own string `apiKeyId`, and the comment (`:456-462`) carries the consequence: `api_key` stays null, so an imported key yields no usable bearer and consumers must mint a new key.
 - The passthrough leaves `org_id` null and `ImportStateVerify` requires it to match, so Read discovers the organization by scanning every org: `findApiKeyInAnyOrg` (`:86-106`) iterates `ListOrganizations`, which pages `GET /orgs` to completeness with a duplicate-page guard (`internal/client/organization.go:63-121`) — the only read path is org-scoped and the API has no cross-org key listing. First hit wins; a key attached to several orgs resolves to the first the org listing returns (`:96-104`).
 
 ## Client methods (`internal/client/api_key.go`)
@@ -61,8 +61,8 @@ Model `apiKeyResourceModel` at `:43-51` (doc `:33-42` carries the composite-bear
 
 ## Literal error strings (`provider/resource_api_key.go`)
 
-- `Error creating API key` `:261`; `Error granting API key actions` `:275`; `Error reading API key` `:326`; `Error reading API key actions` `:362`; `Error updating API key actions` `:426`; `Error deleting API key` `:453`.
-- Empty-actions rejections, both titled `Invalid API Key Actions`: ValidateConfig `:497-501` ("actions must list at least one action id: the server rejects an empty action set with 400...") and the Update apply-time guard `:404-411` ("actions resolved to an empty set during apply...").
+- `Error creating API key` `:258`; `Error granting API key actions` `:272`; `Error reading API key` `:323`; `Error reading API key actions` `:359`; `Error updating API key actions` `:423`; `Error deleting API key` `:450`.
+- Empty-actions rejections, both titled `Invalid API Key Actions`: ValidateConfig `:494-498` ("actions must list at least one action id: the server rejects an empty action set with 400...") and the Update apply-time guard `:401-408` ("actions resolved to an empty set during apply...").
 
 ## Acceptance tests (`provider/resource_api_key_test.go`)
 

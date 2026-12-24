@@ -9,7 +9,7 @@ All citations are workspace-relative `path:line`; upstream citations name the pi
 
 ## Attribute table (`provider/resource_ai_model.go`)
 
-Model `aiModelResourceModel` at `:32-41`; schema at `:47-100`; top description `Manages an AI model allow/block-list entry under an AI provider.` at `:49`.
+Model `aiModelResourceModel` at `:32-41`; schema at `:47-100`; top description at `:49` — the long-form intro ("Manages a Pangolin AI model entry: one row of a provider model catalog ...", rewritten 2026-12-24; format: `provider-schema-descriptions` skill).
 
 | tfsdk | kind | constraints / modifiers | lines |
 |---|---|---|---|
