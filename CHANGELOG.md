@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0](https://github.com/gmpinder/terraform-provider-pangolin/compare/v2.0.0...v2.1.0) (2026-12-27)
+
+
+### Features
+
+* **resource:** add write-only auth methods for pin code, passcode, and basic header auth ([b66ce9b](https://github.com/gmpinder/terraform-provider-pangolin/commit/b66ce9b3267ed325bf2063ee5fa6cc743479a695))
+
 ## [2.0.0](https://github.com/gmpinder/terraform-provider-pangolin/compare/v1.2.0...v2.0.0) (2026-12-18)
 
 
